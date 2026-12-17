@@ -2,7 +2,9 @@
 #
 # Colab  -> POST /colab/ac     {anahtar, adres, sifre, konu, oturum}   (açılışta ve her ~60 sn'de bir "ben buradayım")
 # Colab  -> POST /colab/kapat  {anahtar}
-# PC/App -> POST /pc/bak       {anahtar}  ->  {durum: yok|acik|kapali, adres, sifre, konu, olay}
+# PC/App -> POST /pc/bak       {anahtar}  ->  {durum: yok|acik|kapali, adres, olay}   (Colab şifresi PC'lere verilmez)
+# PC/App -> POST /pc/onay      {anahtar, istemci, hash}   (hash = PC'nin kendi gizli anahtarının SHA-256'sı)
+# Colab  -> POST /colab/istemciler {anahtar} -> {hashler: [...]}   (Colab yalnızca onaylı PC'leri kabul eder)
 #
 # Eşleştirme anahtarını uygulama üretir; sunucu yalnızca SHA-256 özetini saklar. Kayıtlar bellekte tutulur
 # (Render yeniden başlarsa Colab bir sonraki "buradayım" çağrısında kaydı kendisi yeniler).
@@ -16,7 +18,9 @@ MAKS_KAYIT = 2000
 MAKS_GOVDE = 4096
 DAKIKA_LIMIT = 90      # IP başına dakikada en fazla istek
 
-KAYIT, LIM, L = {}, defaultdict(deque), threading.Lock()
+KAYIT, ISTEMCI, LIM, L = {}, {}, defaultdict(deque), threading.Lock()   # ISTEMCI: anahtar -> {istemci_id: sifre_ozeti}
+OZET = re.compile(r"[0-9a-f]{64}")
+MAKS_ISTEMCI = 500
 ANAHTAR = re.compile(r"[A-Za-z0-9_-]{16,64}")
 KISA = re.compile(r"[A-Za-z0-9_-]{0,80}")
 
@@ -27,7 +31,7 @@ def kimlik(anahtar):
 
 def temizle(simdi):
     for k in [k for k, v in KAYIT.items() if simdi - v["ts"] > SAKLA]:
-        del KAYIT[k]
+        del KAYIT[k]; ISTEMCI.pop(k, None)
     while len(KAYIT) > MAKS_KAYIT:
         del KAYIT[min(KAYIT, key=lambda k: KAYIT[k]["ts"])]
 
@@ -46,11 +50,14 @@ def isle(yol, g):
             adres, sifre = str(g.get("adres", "")).rstrip("/"), str(g.get("sifre", ""))
             konu, oturum = str(g.get("konu", "")), str(g.get("oturum", ""))
             if not (adres.startswith("https://") and len(adres) <= 300): raise Hata(400, "Geçersiz adres")
-            if not (sifre and KISA.fullmatch(sifre) and KISA.fullmatch(konu) and KISA.fullmatch(oturum)): raise Hata(400, "Geçersiz alan")
+            if not (KISA.fullmatch(sifre) and KISA.fullmatch(konu) and KISA.fullmatch(oturum)): raise Hata(400, "Geçersiz alan")   # şifre artık saklanmaz/iletilmez; yalnızca eski not defteri göndersin diye kabul edilir
+            sifre = ""
             eski = KAYIT.get(k)
-            yeni_oturum = not eski or eski["oturum"] != (oturum or sifre) or eski["kapali"]
-            KAYIT[k] = {"adres": adres, "sifre": sifre, "konu": konu, "oturum": oturum or sifre, "ts": simdi, "kapali": False,
-                        "olay": (oturum or sifre) + (":" + str(int(simdi)) if yeni_oturum and eski and eski["oturum"] == (oturum or sifre) else "")}
+            oturum = oturum or "o"
+            yeni_oturum = not eski or eski["oturum"] != oturum or eski["kapali"]
+            if yeni_oturum: ISTEMCI.pop(k, None)      # Colab yeniden açıldı: önceki onaylar geçersiz, herkes yeniden onaylar
+            KAYIT[k] = {"adres": adres, "sifre": sifre, "konu": konu, "oturum": oturum, "ts": simdi, "kapali": False,
+                        "olay": oturum + (":" + str(int(simdi)) if yeni_oturum and eski and eski["oturum"] == oturum else "")}
             return {"ok": True}
         if yol == "/colab/kapat":
             if k in KAYIT: KAYIT[k].update(kapali=True, ts=simdi)
@@ -59,7 +66,18 @@ def isle(yol, g):
             v = KAYIT.get(k)
             if not v: return {"durum": "yok"}
             if v["kapali"] or simdi - v["ts"] > CANLI: return {"durum": "kapali", "olay": v["olay"]}
-            return {"durum": "acik", "adres": v["adres"], "sifre": v["sifre"], "konu": v["konu"], "olay": v["olay"]}
+            return {"durum": "acik", "adres": v["adres"], "olay": v["olay"]}      # şifre/konu PC'lere verilmez
+        if yol == "/pc/onay":
+            v = KAYIT.get(k)
+            ist, ozet = str(g.get("istemci", "")), str(g.get("hash", ""))
+            if not v or v["kapali"] or simdi - v["ts"] > CANLI: raise Hata(409, "Colab açık değil")
+            if not (ANAHTAR.fullmatch(ist) and OZET.fullmatch(ozet)): raise Hata(400, "Geçersiz istemci")
+            d = ISTEMCI.setdefault(k, {})
+            if ist not in d and len(d) >= MAKS_ISTEMCI: raise Hata(429, "Çok fazla istemci")
+            d[ist] = ozet
+            return {"ok": True}
+        if yol == "/colab/istemciler":
+            return {"hashler": sorted(set(ISTEMCI.get(k, {}).values()))}
     raise Hata(404, "Yok")
 
 
