@@ -155,7 +155,8 @@ def isle(yol, g):
             v = KAYIT.get(k)
             if v and not v["kapali"] and simdi - v["ts"] <= CANLI: return {"durum": "acik"}
             if UYAN["calisiyor"] or simdi - UYAN["ts"] < UYANMA_BEKLE: return {"durum": "uyaniyor"}
-            if not ((KAGGLE_USER and KAGGLE_KEY) or KAGGLE_TOKEN) or not notebook_var(): raise Hata(503, "Uyandırma ayarlı değil (Render'da KAGGLE_USERNAME / KAGGLE_KEY eksik)")
+            if not ((KAGGLE_USER and KAGGLE_KEY) or KAGGLE_TOKEN): raise Hata(424, "Uyandırma ayarlı değil: Render'da KAGGLE_USERNAME / KAGGLE_KEY eksik")      # 5xx değil: PC "sunucuya ulaşılamadı" sanmasın
+            if not notebook_var(): raise Hata(424, "Uyandırma ayarlı değil: kaggle_notebook.ipynb dosyası GitHub'daki sunucu klasöründe (server.py ile aynı yerde) yok")
             UYAN.update(ts=simdi, hata="", calisiyor=True)
             threading.Thread(target=uyandir_is, args=(k,), daemon=True).start()
             return {"durum": "uyaniyor"}
