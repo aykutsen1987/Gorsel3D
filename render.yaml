@@ -6,12 +6,3 @@ services:
     buildCommand: "echo hazir"
     startCommand: "python server.py"
     healthCheckPath: /saglik
-    envVars:
-      # Kaggle > Settings > API > "Create New Token" ile inen kaggle.json içindeki değerler
-      - key: KAGGLE_USERNAME
-        sync: false
-      - key: KAGGLE_KEY
-        sync: false
-      # İsteğe bağlı: not defterinin tam adı (kullanici/not-defteri-adi). Boşsa KAGGLE_USERNAME/gorsel3d-servis kullanılır.
-      - key: KAGGLE_KERNEL
-        sync: false
