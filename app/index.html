@@ -228,7 +228,7 @@ model-viewer{flex:1;min-height:0;width:100%;background:radial-gradient(90% 70% a
   <!-- ===================== AYARLAR ===================== -->
   <section class="view" id="v-ayar">
     <div class="baslik"><h3 data-i="ayarlar">Ayarlar</h3></div>
-    <div class="kart">
+    <div class="kart" id="anahtarKart">
       <h3 data-i="anahtarB">Bağlantı anahtarı</h3>
       <p data-i="anahtarA">PC uygulamasındaki ortak anahtar. Bir kez gir, bu cihazda saklanır.</p>
       <div class="alan"><input class="metin" id="anahtarIn" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GY-…"><button class="btn ince" id="anahtarGoster" type="button" data-i="goster">Göster</button></div>
@@ -790,7 +790,7 @@ addEventListener('appinstalled', () => { $('#yukleKart').hidden = true; });
 
 /* ---------------- başlangıç ---------------- */
 (async () => {
-  dilUygula(); $('#cihazIn').value = cfg.istemci; if (cfg.anahtar) $('#anahtarIn').value = cfg.anahtar;
+  dilUygula(); if (window.AndroidKaydet) $('#anahtarKart').hidden = true; $('#cihazIn').value = cfg.istemci; if (cfg.anahtar) $('#anahtarIn').value = cfg.anahtar;
   db = await dbAc(); sonuclar = (await dbOku()).sort((a, b) => b.ts - a.ts).slice(0, 12);
   ciz(); if (!cfg.anahtar) gec('ayar'); else bak();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
