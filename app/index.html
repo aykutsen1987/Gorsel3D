@@ -311,7 +311,7 @@ model-viewer{flex:1;min-height:0;width:100%;background:radial-gradient(90% 70% a
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ACILIS = 12, KAPANIS = 21, MAKS = 3, SURUM = '1.0';
-const RENDER = location.origin;                       // uygulama Render'dan sunulur: köprü aynı adreste
+const RENDER = (window.AndroidKaydet && window.AndroidKaydet.sunucu) ? window.AndroidKaydet.sunucu() : location.origin;   // APK'da arayüz uygulamanın içinden açılır, Render yalnızca köprüdür
 
 /* ---------------- dil ---------------- */
 const TR = {
@@ -793,7 +793,7 @@ addEventListener('appinstalled', () => { $('#yukleKart').hidden = true; });
   dilUygula(); if (window.AndroidKaydet) $('#anahtarKart').hidden = true; $('#cihazIn').value = cfg.istemci; if (cfg.anahtar) $('#anahtarIn').value = cfg.anahtar;
   db = await dbAc(); sonuclar = (await dbOku()).sort((a, b) => b.ts - a.ts).slice(0, 12);
   ciz(); if (!cfg.anahtar) gec('ayar'); else bak();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  if ('serviceWorker' in navigator && !window.AndroidKaydet) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 })();
 </script>
 </body>
