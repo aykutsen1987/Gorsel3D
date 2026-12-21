@@ -44,7 +44,7 @@ NOTEBOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_note
 UYAN = {"ts": 0.0, "hata": "", "calisiyor": False}
 # ---- VoxeraMeta: ikinci Kaggle not defteri (aynı anda yalnızca biri çalışır, GPU ortak) ----
 KAGGLE_KERNEL_V = os.environ.get("VOXERA_KERNEL", "").strip() or (KAGGLE_USER + "/voxerameta-servis")
-KAGGLE_DATASET_V = os.environ.get("VOXERA_DATASET", "").strip()          # model veri seti (yoksa modeller internetten iner, daha yavaş)
+KAGGLE_DATASET_V = [x.strip() for x in os.environ.get("VOXERA_DATASET", "").split(",") if x.strip()]   # virgülle birden çok parça          # model veri seti (yoksa modeller internetten iner, daha yavaş)
 NOTEBOOK_V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_voxera.ipynb")
 VOXERA_URL = os.environ.get("VOXERA_RENDER_URL", "https://voxerameta-ai-backend.onrender.com").strip().rstrip("/")
 VOXERA_SECRET = os.environ.get("VOXERA_COLAB_SECRET", "").strip()        # VoxeraMeta Render'daki COLAB_SECRET ile aynı; yalnızca Kaggle'a (özel not defterine) gider
@@ -130,7 +130,7 @@ def kaggle_baslat(servis="gorsel3d"):
         metin = metin.replace("__RENDER_URL__", VOXERA_URL).replace("__COLAB_SECRET__", VOXERA_SECRET)
     kernel = KAGGLE_KERNEL_V if v else KAGGLE_KERNEL
     ad = kernel.partition("/")[2]
-    veri = ([KAGGLE_DATASET_V] if KAGGLE_DATASET_V else []) if v else [KAGGLE_DATASET]
+    veri = KAGGLE_DATASET_V if v else [KAGGLE_DATASET]
     d = kaggle_istek("/kernels/push", {
         "slug": kernel, "newTitle": ad, "text": metin, "language": "python", "kernelType": "notebook",
         "isPrivate": True, "enableGpu": True, "enableInternet": True, "datasetDataSources": veri,

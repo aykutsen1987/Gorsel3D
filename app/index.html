@@ -734,8 +734,20 @@ function fmtCiz() {
     b.innerHTML = `<span>${t('fmtAd')[f]}</span><small>${t('fmtAlt')[f]} · ${mb}</small>`; b.onclick = () => dosyaKaydet(sn, f, blob); kutu.append(b);
   }
 }
+async function androidKaydet(ad, blob) {                         // Görsel3D Android uygulaması içinde: İndirilenler/Gorsel3D klasörüne yazar
+  const K = window.AndroidKaydet, P = 512 * 1024; K.basla(ad, blob.type || 'application/octet-stream');
+  try {
+    for (let o = 0; o < blob.size; o += P) {
+      const b = new Uint8Array(await blob.slice(o, o + P).arrayBuffer()); let ikili = '';
+      for (let i = 0; i < b.length; i += 0x8000) ikili += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      K.parca(btoa(ikili));
+    }
+    K.bitir(blob.type || 'application/octet-stream');
+  } catch (e) { K.iptal(); toast(String(e.message || e), true); }
+}
 async function dosyaKaydet(sn, f, blob) {
   const ad = sn.ad.replace(/[^\p{L}\p{N}_-]+/g, '_') + (f === 'obj' ? '_obj.zip' : f === 'zip' ? '_hepsi.zip' : '.' + f);
+  if (window.AndroidKaydet) { await androidKaydet(ad, blob); return; }
   try {
     const file = new File([blob], ad, { type: blob.type || 'application/octet-stream' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: sn.ad }); return; }

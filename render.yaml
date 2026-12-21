@@ -27,5 +27,5 @@ services:
         sync: false
       - key: VOXERA_RENDER_URL
         value: https://voxerameta-ai-backend.onrender.com
-      - key: VOXERA_DATASET         # isteğe bağlı: kullanici/voxerameta-modeller (yoksa modeller internetten iner)
+      - key: VOXERA_DATASET         # isteğe bağlı: kullanici/voxera-heart-ana,kullanici/voxera-heart-codec,kullanici/voxera-ace (virgülle; yoksa modeller internetten iner)
         sync: false
