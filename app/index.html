@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1117">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Görsel → 3D</title>
+<style>
+:root{
+  --bg:#0b1117; --bg2:#0f1822; --card:#131e29; --card2:#18262f; --line:#22323f; --ink:#e9f2f6; --mute:#8fa4b1;
+  --teal:#19b5b1; --teal-d:#0f7f86; --teal-l:#5eeae1; --amber:#ffb454; --ok:#4ade80; --err:#ff6b5e;
+  --r:20px; --alt:calc(64px + env(safe-area-inset-bottom));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+
+/* ---------- üst şerit ---------- */
+.ust{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:linear-gradient(var(--bg),rgba(11,17,23,.0))}
+.logo{width:36px;height:36px;border-radius:11px;flex:none}
+.ust h1{font-size:18px;font-weight:700;letter-spacing:.2px;flex:1}
+.ust h1 b{color:var(--teal-l);font-weight:700}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mute);min-height:36px}
+.chip i{width:9px;height:9px;border-radius:50%;background:#6b7d89;flex:none}
+.chip.acik{color:var(--ok);border-color:#1f4a35}.chip.acik i{background:var(--ok);box-shadow:0 0 0 4px rgba(74,222,128,.15)}
+.chip.uyan{color:var(--amber);border-color:#5a4220}.chip.uyan i{background:var(--amber);animation:nb 1.1s ease-in-out infinite}
+.chip.hata{color:var(--err)}.chip.hata i{background:var(--err)}
+@keyframes nb{50%{opacity:.25;transform:scale(.7)}}
+
+/* ---------- sayfalar ---------- */
+main{flex:1;overflow:hidden;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px calc(var(--alt) + 96px);scroll-behavior:smooth;display:none}
+.view.on{display:block;animation:gir .22s ease-out}
+@keyframes gir{from{opacity:0;transform:translateY(8px)}}
+
+.hero{position:relative;display:flex;align-items:center;gap:8px;padding:18px 18px 18px 20px;border-radius:26px;background:
+  radial-gradient(120% 140% at 100% 0%,rgba(25,181,177,.28),transparent 55%),linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);overflow:hidden}
+.hero h2{font-size:23px;line-height:1.15;font-weight:750}
+.hero h2 em{font-style:normal;color:var(--teal-l)}
+.hero p{margin-top:8px;color:var(--mute);font-size:14px;max-width:210px}
+.hero svg{width:132px;flex:none;margin-left:auto;filter:drop-shadow(0 10px 24px rgba(25,181,177,.35));animation:yuz 5s ease-in-out infinite}
+@keyframes yuz{50%{transform:translateY(-7px) rotate(1.5deg)}}
+
+.hakpil{display:inline-flex;align-items:center;gap:8px;margin:-2px 4px 10px;padding:6px 12px;border-radius:99px;background:var(--bg2);border:1px solid var(--line);font-size:13px;font-weight:650;color:var(--amber)}
+.hakpil.bitti{color:var(--err)}
+.baslik{display:flex;align-items:baseline;justify-content:space-between;margin:22px 4px 10px}
+.baslik h3{font-size:13px;letter-spacing:.9px;text-transform:uppercase;color:var(--mute);font-weight:700}
+.baslik span{font-size:13px;color:var(--mute)}
+
+.yuvalar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.yuva{position:relative;aspect-ratio:1;border-radius:18px;background:var(--card);border:1.5px dashed #2d4252;display:grid;place-items:center;overflow:hidden;color:var(--mute)}
+.yuva.bos:active{background:var(--card2)}
+.yuva .art{font-size:30px;line-height:1;color:var(--teal)}
+.yuva small{display:block;font-size:12px;margin-top:2px}
+.yuva img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.yuva .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(11,17,23,.72);backdrop-filter:blur(6px);display:grid;place-items:center;font-size:18px;line-height:1}
+.yuva.dolu{border:1.5px solid var(--line)}
+
+.secim{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 16px;border-radius:16px;font-weight:650;border:1px solid var(--line);background:var(--card)}
+.btn:active{transform:scale(.985);background:var(--card2)}
+.btn svg{width:22px;height:22px;flex:none}
+.btn.ana{background:linear-gradient(135deg,var(--teal),var(--teal-d));border-color:transparent;color:#041216;font-weight:750}
+.btn.ana:disabled{background:#1b2c37;color:#5d727f}
+.btn.ince{min-height:44px;font-size:14px;border-radius:12px}
+.btn.tehlike{color:var(--err)}
+
+.not{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:14px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+.not svg{width:20px;height:20px;flex:none;color:var(--teal)}
+.not b{color:var(--ink);font-weight:650}
+
+/* ---------- işler ---------- */
+.is{margin-top:12px;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.is-ust{display:flex;gap:14px;align-items:center}
+.is img.kucuk{width:64px;height:64px;border-radius:14px;object-fit:cover;flex:none;background:var(--bg2)}
+.is-ad{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.is-msg{font-size:13.5px;color:var(--mute);margin-top:2px}
+.is-msg.hata{color:var(--err)}
+.halka{position:relative;width:54px;height:54px;flex:none;margin-left:auto}
+.halka svg{width:100%;height:100%;transform:rotate(-90deg)}
+.halka circle{fill:none;stroke-width:5}
+.halka .iz{stroke:var(--line)}
+.halka .dolu{stroke:var(--teal);stroke-linecap:round;transition:stroke-dashoffset .5s}
+.halka b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700}
+.adim{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.adim div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:12px;background:var(--bg2);font-size:11.5px;color:#617784;border:1px solid transparent}
+.adim div svg{width:20px;height:20px}
+.adim .gec{color:var(--teal-d)}
+.adim .su{color:var(--amber);border-color:#5a4220;animation:nb 1.4s ease-in-out infinite}
+.is-alt{display:flex;gap:8px;margin-top:12px}
+.is-alt .btn{flex:1}
+.bar{height:4px;border-radius:4px;background:var(--bg2);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal-d),var(--teal-l));transition:width .5s}
+
+/* ---------- sonuçlar ---------- */
+.izgara{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sonuc{border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:hidden;text-align:left;display:block;width:100%}
+.sonuc:active{transform:scale(.98)}
+.sonuc .res{aspect-ratio:1;background:var(--bg2) center/cover no-repeat;position:relative}
+.sonuc .res span{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(11,17,23,.75);color:var(--teal-l)}
+.sonuc div.bilgi{padding:10px 12px 12px}
+.sonuc b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sonuc small{color:var(--mute);font-size:12px}
+.bos-hal{display:grid;place-items:center;text-align:center;gap:10px;padding:48px 24px;color:var(--mute)}
+.bos-hal svg{width:72px;height:72px;color:#2d4252}
+
+/* ---------- ayarlar ---------- */
+.kart{padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line);margin-bottom:12px}
+.kart h3{font-size:15px;margin-bottom:4px}
+.kart p{font-size:13.5px;color:var(--mute)}
+.alan{display:flex;gap:8px;margin-top:12px}
+input.metin{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-size:15px}
+input.metin:focus{outline:2px solid var(--teal);outline-offset:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;padding:4px;border-radius:14px;background:var(--bg2)}
+.seg button{height:42px;border-radius:11px;color:var(--mute);font-weight:650}
+.seg button.on{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border:0}.kv span:first-child{color:var(--mute)}
+
+/* ---------- alt menü ve ana düğme ---------- */
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--alt);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);background:rgba(15,24,34,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:5}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;color:#6a7f8c;font-weight:600;position:relative}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--teal-l)}
+nav button.on::before{content:"";position:absolute;top:0;width:34px;height:3px;border-radius:0 0 4px 4px;background:var(--teal)}
+nav .sayi{position:absolute;top:8px;left:calc(50% + 8px);min-width:18px;height:18px;border-radius:9px;background:var(--amber);color:#1a1205;font-size:11px;display:grid;place-items:center;padding:0 5px;font-weight:800}
+.cta{position:fixed;left:16px;right:16px;bottom:calc(var(--alt) + 12px);z-index:4;max-width:560px;margin:auto}
+.cta .btn{width:100%;min-height:56px;font-size:17px;box-shadow:0 12px 30px rgba(25,181,177,.28)}
+
+/* ---------- alttan açılan pencereler ---------- */
+dialog{border:0;padding:0;color:var(--ink);background:transparent;max-width:none;max-height:none}
+dialog::backdrop{background:rgba(3,8,12,.66);backdrop-filter:blur(3px)}
+dialog.sheet{margin:auto auto 0;width:100%;max-width:560px}
+.sheet>div{padding:22px 20px calc(20px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:var(--card);border:1px solid var(--line);border-bottom:0;animation:yuk .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes yuk{from{transform:translateY(40px);opacity:0}}
+.sheet .tut{width:42px;height:4px;border-radius:4px;background:#2d4252;margin:-8px auto 16px}
+.sheet .ikon{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;margin-bottom:12px;font-size:24px;font-weight:800;background:rgba(25,181,177,.14);color:var(--teal-l)}
+.sheet .ikon.ok{background:rgba(74,222,128,.14);color:var(--ok)}.sheet .ikon.uyari{background:rgba(255,180,84,.14);color:var(--amber)}.sheet .ikon.hata{background:rgba(255,107,94,.14);color:var(--err)}
+.sheet h3{font-size:20px}
+.sheet p{margin-top:6px;color:var(--mute);font-size:15px}
+.sheet .satir{display:flex;gap:10px;margin-top:18px}
+.sheet .satir .btn{flex:1}
+.doner{width:42px;height:42px;border-radius:50%;border:4px solid #1d3a43;border-top-color:var(--teal);animation:don 1s linear infinite;margin-bottom:14px}
+@keyframes don{to{transform:rotate(360deg)}}
+.sayac{font-variant-numeric:tabular-nums;color:var(--amber);font-weight:700}
+
+dialog.tam{width:100%;height:100%}
+dialog.tam>div{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.gost-ust{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 16px}
+.gost-ust b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+.ikonbtn{width:48px;height:48px;border-radius:14px;display:grid;place-items:center}
+.ikonbtn:active{background:var(--card)}
+.ikonbtn svg{width:24px;height:24px}
+model-viewer{flex:1;min-height:0;width:100%;background:radial-gradient(90% 70% at 50% 35%,#1a2c38,var(--bg));--poster-color:transparent}
+.gost-alt{padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);border-radius:22px 22px 0 0}
+.fmt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fmt .btn{flex-direction:column;gap:2px;min-height:58px;align-items:flex-start;padding:8px 14px;justify-content:center}
+.fmt .btn small{font-weight:500;color:var(--mute);font-size:12px}
+.fmt .btn:disabled{opacity:.45}
+.ipucu{margin-top:10px;text-align:center;font-size:12.5px;color:var(--mute)}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--alt) + 84px);transform:translate(-50%,20px);opacity:0;background:#223645;color:var(--ink);padding:11px 16px;border-radius:14px;font-size:14px;z-index:30;pointer-events:none;transition:.25s;max-width:calc(100% - 32px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.hata{background:#4a2420}
+</style>
+</head>
+<body>
+
+<header class="ust">
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b1117"/><circle cx="32" cy="32" r="22" fill="#19b5b1" opacity=".16"/><path d="M32 12 49 22v20L32 52 15 42V22z" fill="#0f7f86"/><path d="M32 12 49 22 32 32 15 22z" fill="#5eeae1"/><path d="M49 22v20L32 52V32z" fill="#19b5b1"/><circle cx="48" cy="14" r="3.4" fill="#ffb454"/></svg>
+  <h1>Görsel <b>→</b> 3D</h1>
+  <button class="chip" id="chip" type="button" aria-label="Sistem durumu"><i></i><span id="chipMetin">…</span></button>
+</header>
+
+<main>
+  <!-- ===================== OLUŞTUR ===================== -->
+  <section class="view on" id="v-olustur">
+    <div class="hero">
+      <div>
+        <h2 data-i="heroBaslik">Fotoğraftan <em>3D model</em></h2>
+        <p data-i="heroAlt">Bir fotoğraf çek ya da seç; FBX, GLB ve OBJ olarak indir.</p>
+      </div>
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eeae1"/><stop offset="1" stop-color="#19b5b1"/></linearGradient></defs>
+        <path d="M60 14 102 38v48L60 110 18 86V38z" fill="#0f7f86"/>
+        <path d="M60 14 102 38 60 62 18 38z" fill="url(#gA)"/>
+        <path d="M102 38v48L60 110V62z" fill="#19b5b1" opacity=".92"/>
+        <path d="M60 62v48M18 38l42 24 42-24" fill="none" stroke="#0b1117" stroke-width="2.5" stroke-linejoin="round" opacity=".55"/>
+        <circle cx="98" cy="22" r="6" fill="#ffb454"/><circle cx="98" cy="22" r="11" fill="#ffb454" opacity=".18"/>
+      </svg>
+    </div>
+
+    <div class="baslik"><h3 data-i="resimler">Resimler</h3><span id="adetMetin">0 / 3</span></div>
+    <div class="hakpil" id="hakPil" hidden></div>
+    <div class="yuvalar" id="yuvalar"></div>
+    <div class="secim">
+      <button class="btn" id="btnKamera" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg><span data-i="kamera">Kamera</span></button>
+      <button class="btn" id="btnGaleri" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 9"/></svg><span data-i="galeri">Galeri</span></button>
+    </div>
+    <input type="file" id="inKamera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="inGaleri" accept="image/*" multiple hidden>
+
+    <div class="not" id="notKutu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div id="notMetin"></div>
+    </div>
+
+    <div id="isler"></div>
+  </section>
+
+  <!-- ===================== SONUÇLAR ===================== -->
+  <section class="view" id="v-sonuc">
+    <div class="baslik"><h3 data-i="sonuclar">Sonuçlar</h3><span id="sonucAdet"></span></div>
+    <div class="izgara" id="sonucIzgara"></div>
+    <div class="bos-hal" id="sonucBos">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M32 8 52 20v24L32 56 12 44V20z"/><path d="M32 32 52 20M32 32 12 20M32 32v24" opacity=".7"/></svg>
+      <div data-i="sonucBos">Henüz bir model yok. Bir resim çevirdiğinde burada görünür.</div>
+    </div>
+  </section>
+
+  <!-- ===================== AYARLAR ===================== -->
+  <section class="view" id="v-ayar">
+    <div class="baslik"><h3 data-i="ayarlar">Ayarlar</h3></div>
+    <div class="kart">
+      <h3 data-i="anahtarB">Bağlantı anahtarı</h3>
+      <p data-i="anahtarA">PC uygulamasındaki ortak anahtar. Bir kez gir, bu cihazda saklanır.</p>
+      <div class="alan"><input class="metin" id="anahtarIn" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GY-…"><button class="btn ince" id="anahtarGoster" type="button" data-i="goster">Göster</button></div>
+      <div class="alan"><button class="btn ana ince" style="flex:1" id="anahtarKaydet" type="button" data-i="kaydet">Kaydet</button></div>
+    </div>
+    <div class="kart">
+      <h3 data-i="cihazB">Cihaz kodu</h3>
+      <p data-i="cihazA">Günlük hakkın bu koda bağlıdır. VoxeraMeta uygulamasıyla aynı hakkı paylaşmak için oradaki cihaz kodunu buraya yapıştır.</p>
+      <div class="alan"><input class="metin" id="cihazIn" type="text" autocomplete="off" spellcheck="false"><button class="btn ince" id="cihazKaydet" type="button" data-i="kaydet">Kaydet</button></div>
+    </div>
+    <div class="kart">
+      <h3 data-i="dilB">Dil</h3>
+      <div class="seg"><button id="dilTr" type="button">Türkçe</button><button id="dilEn" type="button">English</button></div>
+    </div>
+    <div class="kart" id="yukleKart" hidden>
+      <h3 data-i="yukleB">Uygulamayı yükle</h3>
+      <p data-i="yukleA">Ana ekrana ekle: tam ekran açılır, tarayıcı çubuğu görünmez.</p>
+      <div class="alan"><button class="btn ana ince" style="flex:1" id="btnYukle" type="button" data-i="yukleBtn">Ana ekrana ekle</button></div>
+    </div>
+    <div class="kart">
+      <h3 data-i="durumB">Durum</h3>
+      <div class="kv"><span data-i="sistem">Sistem</span><span id="kvSistem">–</span></div>
+      <div class="kv"><span data-i="calisma">Çalışma saati</span><span>12:00 – 21:00 (TR)</span></div>
+      <div class="kv"><span data-i="cihaz">Bu cihaz</span><span id="kvCihaz">–</span></div>
+      <div class="kv"><span>Sürüm</span><span>1.0</span></div>
+      <div class="alan"><button class="btn ince tehlike" style="flex:1" id="btnSifirla" type="button" data-i="sifirla">Bağlantıyı sıfırla</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="cta" id="cta"><button class="btn ana" id="btnCevir" type="button"></button></div>
+
+<nav>
+  <button id="nOlustur" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/></svg><span data-i="navOlustur">Oluştur</span></button>
+  <button id="nSonuc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span data-i="navSonuc">Sonuçlar</span><b class="sayi" id="sonucSayi" hidden></b></button>
+  <button id="nAyar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i="navAyar">Ayarlar</span></button>
+</nav>
+
+<!-- bilgi / soru penceresi -->
+<dialog class="sheet" id="sheet"><div>
+  <div class="tut"></div>
+  <div class="ikon" id="shIkon">i</div>
+  <h3 id="shBaslik"></h3><p id="shMetin"></p>
+  <div class="satir" id="shSatir"></div>
+</div></dialog>
+
+<!-- uyandırma penceresi -->
+<dialog class="sheet" id="uyan"><div>
+  <div class="tut"></div>
+  <div class="doner" aria-hidden="true"></div>
+  <h3 data-i="uyanB">Sistem uyandırılıyor</h3>
+  <p id="uyanMetin" class="sayac"></p>
+  <p data-i="uyanA">İlk açılış birkaç dakika (Kaggle sırası uzunsa daha uzun) sürebilir. Resimlerin sistem açılınca otomatik gönderilir. Uygulamayı açık tut.</p>
+  <div class="satir"><button class="btn" id="uyanGizle" type="button" data-i="arka">Arka planda bekle</button></div>
+</div></dialog>
+
+<!-- 3B görüntüleyici -->
+<dialog class="tam" id="gost"><div>
+  <div class="gost-ust">
+    <b id="gostAd"></b>
+    <button class="ikonbtn" id="gostSil" type="button" aria-label="Sil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    <button class="ikonbtn" id="gostKapat" type="button" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <model-viewer id="mv" camera-controls auto-rotate auto-rotate-delay="1500" interaction-prompt="none" shadow-intensity="1" exposure="1.05" touch-action="pan-y"></model-viewer>
+  <div class="gost-alt">
+    <div class="fmt" id="fmtListe"></div>
+    <div class="ipucu" data-i="gostIpucu">Çevirmek için parmakla sürükle, yakınlaştırmak için sıkıştır.</div>
+  </div>
+</div></dialog>
+
+<div id="toast"></div>
+
+<script src="model-viewer.min.js" type="module"></script>
+<script>
+'use strict';
+/* ======================================================================
+   Görsel → 3D  ·  Android (PWA)
+   Akış, PC uygulamasıyla aynı: Render (köprü) ↔ Kaggle (tünel)
+   ====================================================================== */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ACILIS = 12, KAPANIS = 21, MAKS = 3, SURUM = '1.0';
+const RENDER = location.origin;                       // uygulama Render'dan sunulur: köprü aynı adreste
+
+/* ---------------- dil ---------------- */
+const TR = {
+  heroBaslik:'Fotoğraftan <em>3D model</em>', heroAlt:'Bir fotoğraf çek ya da seç; FBX, GLB ve OBJ olarak indir.',
+  resimler:'Resimler', kamera:'Kamera', galeri:'Galeri', ekle:'Ekle', sonuclar:'Sonuçlar', ayarlar:'Ayarlar',
+  navOlustur:'Oluştur', navSonuc:'Sonuçlar', navAyar:'Ayarlar',
+  cevir:'3D\'ye çevir', cevirN:n=>`${n} resmi 3D'ye çevir`, calisiyor:'Çevriliyor…', anahtarGir:'Önce bağlantı anahtarını gir',
+  chipAcik:'Sistem aktif', chipKapali:'Sistem kapalı', chipUyan:'Uyanıyor…', chipBagl:'Bağlanıyor…', chipHata:'Sunucuya ulaşılamıyor', chipBekle:'Sistem aktif',
+  not1:'<b>Sistem kapalı.</b> Resmi göndermen yeterli: sistem kendiliğinden açılır (her gün 12:00 – 21:00). Göndermezsen hiçbir şey çalışmaz.',
+  not2:'<b>Sistem aktif ve hazır.</b> Bir süre işlem gelmezse kendini kapatır.',
+  not3:'<b>Sistem şu an kapalıdır.</b> 12:00 – 21:00 arası aktiftir.',
+  not4:'<b>Anahtar gerekli.</b> Ayarlar bölümünden bağlantı anahtarını gir.',
+  not5:'<b>Sunucuya ulaşılamıyor.</b> İnternet bağlantını kontrol et.',
+  not6:'<b>Sistem aktif.</b> Bağlanmak için onay bekleniyor.',
+  sirada:'Sırada', uyanMesaj:'Sistem uyandırılıyor…', gonderiliyor:'Sisteme gönderiliyor', oncekiBitiyor:'Sistem önceki işi bitiriyor, bekleniyor',
+  hazir:'Hazır', indiriliyor:f=>`${f} indiriliyor`, tekrar:'Tekrar dene', ac:'Modeli aç', yeni:'Yeni resim', temizle:'Temizle',
+  adim:['Şekil','Işık','Renk','FBX'],
+  baglan:'Bağlan', simdiDegil:'Şimdi değil', tamam:'Tamam', kapat:'Kapat', iptal:'Vazgeç', sil:'Sil', evet:'Evet',
+  aktifB:'Sistem aktif', aktifM:'Sistem hazır, resimlerin işleniyor.', aktifSor:'Sistem şu an aktif. Şimdi bağlanılsın mı?',
+  saatB:'Sistem kapalı', saatM:'Sistem şu an kapalıdır (12:00 - 21:00 arası aktiftir)',
+  kapandiB:'Sistem kapatıldı', kapandiSaat:'Çalışma saati bitti (12:00 - 21:00 arası aktiftir). Yeni resim göndermek için 12:00\'den sonra tekrar dene.',
+  kapandiBosta:'Bir süredir işlem gelmediği için sistem uyku moduna geçti. Yeni resim gönderince kendiliğinden açılır.',
+  acilamadiB:'Sistem açılamadı', relayUyan:'Aracı sunucu uyanıyor, bekleniyor…', relayYok:'Aracı sunucuya ulaşılamadı, internet bağlantını kontrol et',
+  otuzDk:'Sistem 30 dakikada açılamadı, biraz sonra tekrar dene', baglaniyor:'Sistem aktif, bağlanılıyor…', uyaniyor:'Sistem uyandırılıyor…',
+  uyanB:'Sistem uyandırılıyor', uyanA:'İlk açılış birkaç dakika (Kaggle sırası uzunsa daha uzun) sürebilir. Resimlerin sistem açılınca otomatik gönderilir. Uygulamayı açık tut.', arka:'Arka planda bekle',
+  anahtarB:'Bağlantı anahtarı', anahtarA:'PC uygulamasındaki ortak anahtar. Bir kez gir, bu cihazda saklanır.', goster:'Göster', gizle:'Gizle', kaydet:'Kaydet', kaydedildi:'Kaydedildi',
+  anahtarGecersiz:'Anahtar geçersiz görünüyor', dilB:'Dil', yukleB:'Uygulamayı yükle', yukleA:'Ana ekrana ekle: tam ekran açılır, tarayıcı çubuğu görünmez.', yukleBtn:'Ana ekrana ekle',
+  durumB:'Durum', sistem:'Sistem', calisma:'Çalışma saati', cihaz:'Bu cihaz', sifirla:'Bağlantıyı sıfırla', sifirlaSor:'Bu cihazın bağlantı kimliği yenilensin mi? Sistem açıkken tekrar onay istenir.',
+  sonucBos:'Henüz bir model yok. Bir resim çevirdiğinde burada görünür.', sonucSil:'Bu model silinsin mi?', gostIpucu:'Çevirmek için parmakla sürükle, yakınlaştırmak için sıkıştır.',
+  paylas:'Paylaş', kaydetDosya:'Cihaza kaydet', formatYok:'Sistem kapandı, bu format indirilemedi; resmi tekrar çevir.',
+  fmtAd:{glb:'GLB',fbx:'FBX',obj:'OBJ + doku',zip:'Hepsi (.zip)'}, fmtAlt:{glb:'3B görüntüleyici',fbx:'Blender · Unity',obj:'.zip',zip:'GLB + FBX + OBJ'},
+  hataKop:'Bağlantı koptu, sistem kapanmış olabilir', hataBos:'Sistem yeniden başlamış, resmi tekrar gönder', hataSaat:'1 saatte bitmedi', yuklenemedi:'Resim okunamadı',
+  maksResim:`En fazla ${MAKS} resim`, sifreYanlis:'Anahtar kabul edilmedi', sunucuYok:'Sunucuya ulaşılamadı, tekrar dene',
+  bildirimGeldi:'3D model hazır', dun:'dün', bugun:'bugün',
+  cihazB:'Cihaz kodu', cihazA:'Günlük hakkın bu koda bağlıdır. VoxeraMeta uygulamasıyla aynı hakkı paylaşmak için oradaki cihaz kodunu buraya yapıştır.', cihazGecersiz:'Kod "and-" ile başlamalı ve 16-64 karakter olmalı',
+  hakEtiket:(k,l)=>`Bugünkü hakkın: ${k}/${l}`, hakB:'Günlük hakkın bitti', hakKismi:n=>`${n} resim gönderildi, kalanlar için bugünkü hakkın bitti`, hakYok:'Hak bilgisi alınamadı, tekrar dene',
+};
+const EN = Object.assign({}, TR, {
+  heroBaslik:'3D model from a <em>photo</em>', heroAlt:'Take or pick a photo; download it as FBX, GLB and OBJ.',
+  resimler:'Images', kamera:'Camera', galeri:'Gallery', sonuclar:'Results', ayarlar:'Settings', navOlustur:'Create', navSonuc:'Results', navAyar:'Settings',
+  cevir:'Convert to 3D', cevirN:n=>`Convert ${n} images to 3D`, calisiyor:'Converting…', anahtarGir:'Enter the connection key first',
+  chipAcik:'System active', chipKapali:'System off', chipUyan:'Waking up…', chipBagl:'Connecting…', chipHata:'Cannot reach server',
+  not1:'<b>The system is off.</b> Just send your image: it starts by itself (daily 12:00 – 21:00). If you send nothing, nothing runs.',
+  not2:'<b>The system is active and ready.</b> It shuts itself down if nothing is sent for a while.',
+  not3:'<b>The system is closed right now.</b> It is active 12:00 – 21:00.', not4:'<b>Key required.</b> Enter the connection key in Settings.',
+  not5:'<b>Cannot reach the server.</b> Check your internet connection.', not6:'<b>System active.</b> Waiting for your approval to connect.',
+  sirada:'Queued', uyanMesaj:'Waking the system up…', gonderiliyor:'Sending to the system', oncekiBitiyor:'System is finishing the previous job, waiting',
+  hazir:'Ready', indiriliyor:f=>`Downloading ${f}`, tekrar:'Retry', ac:'Open model', yeni:'New image', temizle:'Clear',
+  adim:['Shape','Light','Color','FBX'], baglan:'Connect', simdiDegil:'Not now', tamam:'OK', kapat:'Close', iptal:'Cancel', sil:'Delete', evet:'Yes',
+  aktifB:'System active', aktifM:'The system is ready, processing your images.', aktifSor:'The system is active right now. Connect now?',
+  saatB:'System closed', saatM:'The system is closed right now (active 12:00 - 21:00)',
+  kapandiB:'System shut down', kapandiSaat:'Working hours are over (active 12:00 - 21:00). To send a new image, try again after 12:00.',
+  kapandiBosta:'The system went to sleep because nothing was sent for a while. It starts by itself when you send a new image.',
+  acilamadiB:'System could not start', relayYok:'Cannot reach the relay server, check your internet connection', relayUyan:'Relay server is waking up, waiting…',
+  otuzDk:'The system did not start within 30 minutes, try again in a moment', baglaniyor:'System is active, connecting…', uyaniyor:'Waking the system up…',
+  uyanB:'Waking the system up', uyanA:'The first start can take a few minutes (longer if the Kaggle queue is long). Your images are sent automatically once it is up. Keep the app open.', arka:'Wait in background',
+  anahtarB:'Connection key', anahtarA:'The shared key from the PC app. Enter it once; it is stored on this device.', goster:'Show', gizle:'Hide', kaydet:'Save', kaydedildi:'Saved',
+  anahtarGecersiz:'The key looks invalid', dilB:'Language', yukleB:'Install the app', yukleA:'Add to home screen: opens full screen without the browser bar.', yukleBtn:'Add to home screen',
+  durumB:'Status', sistem:'System', calisma:'Working hours', cihaz:'This device', sifirla:'Reset connection', sifirlaSor:'Renew this device\'s connection identity? You will be asked to approve again while the system is on.',
+  sonucBos:'No models yet. Converted models will appear here.', sonucSil:'Delete this model?', gostIpucu:'Drag to rotate, pinch to zoom.',
+  paylas:'Share', kaydetDosya:'Save to device', formatYok:'The system shut down; this format could not be downloaded. Convert the image again.',
+  fmtAlt:{glb:'3D viewer',fbx:'Blender · Unity',obj:'.zip',zip:'GLB + FBX + OBJ'},
+  hataKop:'Connection lost, the system may have shut down', hataBos:'The system restarted, send the image again', yuklenemedi:'Could not read the image',
+  cihazB:'Device code', cihazA:'Your daily quota is tied to this code. To share the quota with the VoxeraMeta app, paste its device code here.', cihazGecersiz:'The code must start with "and-" and be 16-64 characters',
+  hakEtiket:(k,l)=>`Today's quota: ${k}/${l}`, hakB:'Daily limit reached', hakKismi:n=>`${n} image(s) sent; the rest exceed today's quota`, hakYok:'Could not check your quota, try again',
+  maksResim:`At most ${MAKS} images`, sifreYanlis:'The key was not accepted', sunucuYok:'Could not reach the server, try again', bildirimGeldi:'3D model is ready', dun:'yesterday', bugun:'today',
+});
+let cfg = JSON.parse(localStorage.getItem('gy3d') || '{}');
+if (!cfg.dil) cfg.dil = (navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en';
+const kaydetCfg = () => localStorage.setItem('gy3d', JSON.stringify(cfg));
+const D = () => cfg.dil === 'en' ? EN : TR;
+const t = (k, ...a) => { const v = D()[k]; return typeof v === 'function' ? v(...a) : v; };
+// sunucudan gelen Türkçe hata metinlerini İngilizceye çevir (varsa)
+const SM = [[/^Sistem şu an kapalıdır \((.*) arası aktiftir\)$/, () => EN.saatM], [/^Önceki resmin hâlâ işleniyor veya sırada$/, () => 'The previous image is still being processed or queued'], [/^Dosya 20 MB'tan büyük$/, () => 'File is larger than 20 MB'], [/^Sıra dolu.*$/, () => 'The queue is full, try again later'], [/^Geçerli bir resim değil$/, () => 'Not a valid image']];
+const sm = m => { if (cfg.dil !== 'en') return m; for (const [r, f] of SM) { const x = m.match(r); if (x) return f(x); } return m; };
+
+/* ---------------- kimlik (bu cihaza özel) ---------------- */
+function rastgele(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/[+/=]/g, c => ({ '+': '-', '/': '_', '=': '' }[c])); }
+if (!cfg.istemci) { cfg.istemci = 'and-' + rastgele(12); cfg.gizli = rastgele(24); }
+{ // https://…/app/#k=ANAHTAR bağlantısı: anahtarı al, adres çubuğundan sil
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{8,80})/); if (m) { cfg.anahtar = m[1]; history.replaceState(null, '', location.pathname + location.search); }
+}
+kaydetCfg();
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
+const trSaat = () => new Date(Date.now() + 3 * 3600e3).getUTCHours();
+const saatIci = () => trSaat() >= ACILIS && trSaat() < KAPANIS;
+
+/* ---------------- durum ---------------- */
+const S = { sunucu: 'yok', canli: false, adres: '', olay: '', bagli: false, bagliAdres: '', baglaniyor: false, onayda: false, bekleyen: null,
+            uyaniyor: false, uyMesaj: '', uyHata: '', isci: false, uyanGizli: false, hak: null };
+let items = [], sonuclar = [], aktifSonuc = null, wl = null;
+
+function toast(m, hata) { const e = $('#toast'); e.textContent = m; e.className = 'on' + (hata ? ' hata' : ''); clearTimeout(toast.z); toast.z = setTimeout(() => e.className = '', 3200); }
+
+/* ---------------- ağ ---------------- */
+async function agIstek(url, opt = {}, zaman = 40000) {
+  const c = new AbortController(), z = setTimeout(() => c.abort(), zaman);
+  try { return await fetch(url, { ...opt, signal: c.signal, cache: 'no-store' }); }
+  catch (e) { throw Object.assign(new Error(t('relayYok')), { ag: true }); }
+  finally { clearTimeout(z); }
+}
+async function rpost(yol, o, zaman) {
+  const r = await agIstek(RENDER + yol, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }, zaman);
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error(sm(j.hata || 'HTTP ' + r.status)); e.kod = r.status; e.ag = [502, 503, 504].includes(r.status); throw e; }
+  return j;
+}
+async function tfetch(yol, opt = {}, zaman = 20000) {
+  const r = await agIstek(S.adres + yol, { ...opt, headers: { ...(opt.headers || {}), 'X-Token': cfg.gizli } }, zaman);
+  if (!r.ok) { let m = ''; try { const j = await r.json(); m = j.detail || j.hata || ''; } catch (e) {} const e = new Error(sm(m || 'HTTP ' + r.status)); e.kod = r.status; e.ag = [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(r.status); throw e; }
+  return r;
+}
+const tj = async (yol, zaman) => (await tfetch(yol, {}, zaman)).json();
+
+/* ---------------- eşleştirme ve bağlanma ---------------- */
+async function onayla(olay) {
+  await rpost('/pc/onay', { anahtar: cfg.anahtar, istemci: cfg.istemci, hash: await sha256(cfg.gizli) });
+  cfg.oturum = olay.split(':')[0]; cfg.sonOlay = olay; kaydetCfg(); S.bekleyen = null;
+}
+async function baglan() {
+  if (S.baglaniyor || !S.adres) return; S.baglaniyor = true; ciz();
+  try { await tfetch('/durum', {}, 9000); S.bagli = true; S.bagliAdres = S.adres; }
+  catch (e) { S.bagli = false; }
+  finally { S.baglaniyor = false; ciz(); }
+}
+async function bak() {
+  if (!cfg.anahtar) { ciz(); return; }
+  let r;
+  try { r = await rpost('/pc/bak', { anahtar: cfg.anahtar, istemci: cfg.istemci }, 45000); } catch (e) { S.sunucu = 'hata'; ciz(); return; }
+  S.sunucu = 'tamam'; if (r.hak) S.hak = r.hak; S.uyHata = (r.uyanma && r.uyanma.hata) || '';
+  if (r.durum !== 'acik') {
+    if (S.canli) { S.canli = false; S.bagli = false; S.adres = ''; bilgi('kapandi', saatIci() ? t('kapandiBosta') : t('kapandiSaat')); }
+    S.bekleyen = null; S.adres = ''; ciz(); return;
+  }
+  const ilk = !S.canli; S.canli = true; S.adres = r.adres; S.olay = r.olay;
+  const oturum = r.olay.split(':')[0];
+  if (cfg.oturum === oturum) {                                   // daha önce onaylanan oturum: sormadan bağlan
+    S.bekleyen = null;
+    if (ilk && !S.uyaniyor) bilgi('aktif');
+    if ((!S.bagli || S.bagliAdres !== S.adres) && !S.baglaniyor) baglan();
+  } else if (S.uyaniyor) {                                       // resim gönderildi: ayrıca sormadan onayla
+    if (!S.onayda) { S.onayda = true; try { await onayla(r.olay); } catch (e) {} S.onayda = false; }
+  } else if (r.olay === cfg.sonOlay) S.bekleyen = null;
+  else if (S.bekleyen !== r.olay) { S.bekleyen = r.olay; soruSor(r.olay); }
+  ciz();
+}
+function soruSor(olay) {
+  pencere({ ikon: '✓', sinif: 'ok', baslik: t('aktifB'), metin: t('aktifSor'), dugmeler: [
+    { ad: t('simdiDegil'), fn: () => { cfg.sonOlay = olay; kaydetCfg(); S.bekleyen = null; ciz(); } },
+    { ad: t('baglan'), ana: true, fn: async () => { try { await onayla(olay); await sleep(6000); await bak(); toast(t('aktifB')); } catch (e) { toast(t('sunucuYok'), true); } } }] });
+}
+setInterval(() => { if (!document.hidden || S.isci || S.uyaniyor) bak(); }, 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) bak(); });
+
+/* ---------------- günlük hak (cihaz başına; PC ile Android ayrı sayılır) ---------------- */
+async function hakIslem(islem) {
+  for (let d = 0; d < 4; d++) {                                  // Render uykudaysa birkaç kez yeniden dene
+    try { const j = await rpost('/pc/hak', { anahtar: cfg.anahtar, istemci: cfg.istemci, islem, servis: 'gorsel3d' }, 45000); S.hak = j; ciz(); return j; }
+    catch (e) { if (e.ag && d < 3) { await sleep(8000); continue; } throw e; }
+  }
+}
+async function hakIade(...liste) {
+  for (const it of liste) if (it.hak) { it.hak = false; try { await hakIslem('iade'); } catch (e) {} }
+}
+
+/* ---------------- uyandırma ---------------- */
+async function uyandir() {
+  S.uyaniyor = true; S.uyHata = ''; S.uyanGizli = false; const bas = Date.now(); S.uyMesaj = t('uyaniyor'); ciz(); uyanPenceresi();
+  try {
+    if (!saatIci()) throw Object.assign(new Error(t('saatM')), { saat: true });
+    for (let d = 0; d < 8; d++) {                               // ücretsiz Render uyuyorsa ilk istekler 1-2 dk cevap vermez
+      try { await rpost('/pc/uyandir', { anahtar: cfg.anahtar }, 45000); break; }
+      catch (e) {
+        if (e.kod === 403) throw Object.assign(new Error(t('saatM')), { saat: true });
+        if (e.ag && d < 7) { S.uyMesaj = t('relayUyan'); ciz(); await sleep(15000); continue; }
+        if (e.ag) throw new Error(t('relayYok'));
+        throw e;
+      }
+    }
+    while (true) {
+      if (!saatIci()) throw Object.assign(new Error(t('saatM')), { saat: true });
+      await bak();
+      if (S.bagli) return;
+      if (S.uyHata) throw new Error('Sistem başlatılamadı: ' + S.uyHata);
+      const g = Math.floor((Date.now() - bas) / 1000);
+      if (g > 1800) throw new Error(t('otuzDk'));
+      S.uyMesaj = S.canli ? t('baglaniyor') : `${t('uyaniyor')} (${String(Math.floor(g / 60)).padStart(2, '0')}:${String(g % 60).padStart(2, '0')})`;
+      ciz(); await sleep(4000);
+      if (S.canli && !S.bagli) await baglan();
+    }
+  } finally { S.uyaniyor = false; ciz(); $('#uyan').open && $('#uyan').close(); }
+}
+function uyanPenceresi() { if (!S.uyanGizli && !$('#uyan').open && !$('#sheet').open) $('#uyan').showModal(); }
+$('#uyanGizle').onclick = () => { S.uyanGizli = true; $('#uyan').close(); };
+$('#uyan').addEventListener('cancel', () => { S.uyanGizli = true; });
+
+/* ---------------- resimler ---------------- */
+async function kucult(file) {                                   // büyük kamera fotoğraflarını yüklemeden önce küçült
+  let bmp; try { bmp = await createImageBitmap(file); } catch (e) { throw new Error(t('yuklenemedi')); }
+  const o = Math.min(1, 2048 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * o); c.height = Math.round(bmp.height * o);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  const k = Math.min(1, 256 / Math.max(c.width, c.height)), tc = document.createElement('canvas'); tc.width = Math.round(c.width * k); tc.height = Math.round(c.height * k);
+  tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+  return { blob, thumb: tc.toDataURL('image/jpeg', .8) };
+}
+async function dosyaEkle(liste) {
+  for (const f of [...liste]) {
+    if (items.filter(i => i.durum === 'secili').length + items.filter(i => i.durum !== 'secili' && !i.bitti).length >= MAKS) { toast(t('maksResim'), true); break; }
+    try { const { blob, thumb } = await kucult(f); items.push({ id: rastgele(5), ad: (f.name || 'foto').replace(/\.[^.]+$/, '').slice(0, 40) || 'foto', blob, thumb, durum: 'secili', yuzde: 0, mesaj: '', asama: '' }); }
+    catch (e) { toast(e.message, true); }
+  }
+  ciz();
+}
+$('#btnKamera').onclick = () => $('#inKamera').click();
+$('#btnGaleri').onclick = () => $('#inGaleri').click();
+for (const id of ['#inKamera', '#inGaleri']) $(id).onchange = e => { dosyaEkle(e.target.files); e.target.value = ''; };
+
+/* ---------------- gönderme ---------------- */
+$('#btnCevir').onclick = async () => {
+  if (!cfg.anahtar) { toast(t('anahtarGir'), true); gec('ayar'); return; }
+  const sec = items.filter(i => i.durum === 'secili'); if (!sec.length) return;
+  if (!S.bagli) {
+    if (S.uyaniyor) return;
+    if (!saatIci()) { bilgi('saat'); return; }
+  }
+  const alinan = []; let red = null;
+  for (const it of sec) {                                        // her resim 1 günlük hak harcar
+    try { await hakIslem('al'); it.hak = true; alinan.push(it); } catch (e) { red = e; break; }
+  }
+  if (red && !alinan.length) { if (red.kod === 429) pencere({ ikon: '0', sinif: 'uyari', baslik: t('hakB'), metin: red.message }); else if (red.kod === 403) bilgi('saat'); else toast(red.ag ? t('hakYok') : red.message, true); return; }
+  if (red && red.kod === 429) toast(t('hakKismi', alinan.length), true);
+  alinan.forEach(i => { i.durum = 'sirada'; i.mesaj = S.bagli ? t('sirada') : t('uyanMesaj'); });
+  bildirimIzni(); ciz(); isci();
+};
+async function isci() {
+  if (S.isci) return; S.isci = true;
+  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+  try {
+    while (true) {
+      const it = items.find(i => i.durum === 'sirada'); if (!it) break;
+      if (!S.bagli) {
+        try { await uyandir(); bilgi('aktif'); }
+        catch (e) {
+          const bekleyen = items.filter(i => i.durum === 'sirada'); bekleyen.forEach(i => { i.durum = 'secili'; i.mesaj = ''; }); hakIade(...bekleyen);
+          if (e.saat) bilgi('saat'); else bilgi('acilamadi', e.message); break;
+        }
+      }
+      try { await isle(it); }
+      catch (e) {
+        it.durum = 'hata'; it.mesaj = e.message || t('hataKop'); hakIade(it);
+        if (e.ag) { const bekleyen = items.filter(i => i.durum === 'sirada'); bekleyen.forEach(i => { i.durum = 'secili'; i.mesaj = ''; }); hakIade(...bekleyen); S.bagli = false; break; }
+      }
+      ciz();
+    }
+  } finally { S.isci = false; try { wl && wl.release(); } catch (e) {} ciz(); }
+}
+const ASAMA = { sekil: 0, isik: 1, renk: 2, fbx: 3, onizleme: 3, bitti: 3 };
+async function isle(it) {
+  Object.assign(it, { durum: 'yukleniyor', yuzde: 0, mesaj: t('gonderiliyor'), asama: '' }); ciz();
+  while (true) {                                                // sistem önceki işi bitirsin
+    const d = await tj('/durum');
+    if (!['calisiyor', 'sirada'].includes(d.durum)) break;
+    it.mesaj = t('oncekiBitiyor'); ciz(); await sleep(3000);
+  }
+  const fd = new FormData(); fd.append('file', it.blob, 'girdi.jpg');
+  await tfetch('/cevir', { method: 'POST', body: fd }, 180000);
+  Object.assign(it, { durum: 'calisiyor', yuzde: 1, mesaj: 'Başlıyor' }); ciz();
+  let kopuk = 0, bas = Date.now(), d;
+  while (true) {
+    try { d = await tj('/durum', 10000); kopuk = 0; }
+    catch (e) {
+      if (e.kod === 401 || e.kod === 404) throw new Error(t('hataBos'));
+      if (++kopuk >= 10) throw Object.assign(new Error(t('hataKop')), { ag: true });
+      await sleep(3000); continue;
+    }
+    if (d.durum === 'bos') throw new Error(t('hataBos'));
+    it.yuzde = +d.yuzde || 0; it.mesaj = sm(d.mesaj || ''); if (d.asama in ASAMA) it.asama = d.asama; ciz();
+    if (d.durum === 'hazir' || d.durum === 'hata') break;
+    if (d.durum === 'sirada') bas = Date.now();
+    if (Date.now() - bas > 3600e3) throw new Error(t('hataSaat'));
+    await sleep(2000);
+  }
+  if (d.durum === 'hata') throw new Error(sm(d.mesaj) || 'Sistem hata verdi');
+  const fm = d.formatlar || {}; if (!('glb' in fm)) throw new Error('GLB bulunamadı');
+  const sn = { id: it.id, ad: it.ad, ts: Date.now(), thumb: it.thumb, glb: null, fmt: {}, boyut: fm };
+  it.durum = 'indiriliyor'; it.yuzde = 100; it.mesaj = t('indiriliyor', 'GLB'); ciz();
+  sn.glb = await (await tfetch('/indir/glb', {}, 180000)).blob();
+  try { sn.onizleme = await (await tfetch('/onizleme', {}, 60000)).blob(); } catch (e) {}
+  sonuclar.unshift(sn); dbYaz(sn); it.durum = 'hazir'; it.bitti = true; it.mesaj = t('hazir'); it.sonuc = sn.id; ciz(); bitti(sn);
+  arkaIndir(sn, ['fbx', 'obj', 'zip'].filter(f => f in fm));    // diğer biçimler arka planda; sistem kapanmadan önce cihaza alınır
+}
+async function arkaIndir(sn, liste) {
+  for (const f of liste) {
+    try { sn.fmt[f] = await (await tfetch('/indir/' + f, {}, 240000)).blob(); dbYaz(sn); if (aktifSonuc && aktifSonuc.id === sn.id) fmtCiz(); } catch (e) {}
+  }
+  ciz();
+}
+function bildirimIzni() { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
+function bitti(sn) {
+  try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) {}
+  try { if (document.hidden && Notification.permission === 'granted') new Notification(t('bildirimGeldi'), { body: sn.ad, icon: 'icon-192.png' }); } catch (e) {}
+}
+
+/* ---------------- yerel kayıt (IndexedDB): sonuçlar uygulama kapansa da kalır ---------------- */
+let db = null;
+const dbAc = () => new Promise(r => { try { const q = indexedDB.open('gy3d', 1); q.onupgradeneeded = () => q.result.createObjectStore('sonuc', { keyPath: 'id' }); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } });
+const dbYaz = sn => { if (!db) return; try { db.transaction('sonuc', 'readwrite').objectStore('sonuc').put(sn); } catch (e) {} };
+const dbSil = id => { if (!db) return; try { db.transaction('sonuc', 'readwrite').objectStore('sonuc').delete(id); } catch (e) {} };
+const dbOku = () => new Promise(r => { if (!db) return r([]); try { const q = db.transaction('sonuc').objectStore('sonuc').getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); } catch (e) { r([]); } });
+
+/* ---------------- pencereler ---------------- */
+let pKuyruk = [];
+function pencere(p) { pKuyruk.push(p); pSirala(); }
+function pSirala() {
+  const sh = $('#sheet'); if (sh.open || !pKuyruk.length) return;
+  const p = pKuyruk.shift();
+  $('#shIkon').textContent = p.ikon || 'i'; $('#shIkon').className = 'ikon ' + (p.sinif || '');
+  $('#shBaslik').textContent = p.baslik; $('#shMetin').textContent = p.metin || ''; $('#shMetin').hidden = !p.metin;
+  const sat = $('#shSatir'); sat.innerHTML = '';
+  (p.dugmeler || [{ ad: t('tamam'), ana: true }]).forEach(d => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (d.ana ? ' ana' : ''); b.textContent = d.ad; b.onclick = () => { sh.close(); d.fn && d.fn(); }; sat.append(b); });
+  if ($('#uyan').open) $('#uyan').close();
+  sh.showModal();
+  if (p.oto) setTimeout(() => { if (sh.open && $('#shBaslik').textContent === p.baslik) sh.close(); }, p.oto);
+}
+$('#sheet').addEventListener('close', () => setTimeout(() => { pSirala(); if (S.uyaniyor) uyanPenceresi(); }, 150));
+function bilgi(tur, ek) {
+  if (tur === 'aktif') pencere({ ikon: '✓', sinif: 'ok', baslik: t('aktifB'), metin: t('aktifM'), oto: 3500, dugmeler: [{ ad: t('tamam'), ana: true }] });
+  else if (tur === 'saat') pencere({ ikon: '⏲', sinif: 'uyari', baslik: t('saatB'), metin: t('saatM') });
+  else if (tur === 'kapandi') pencere({ ikon: '⏻', sinif: 'uyari', baslik: t('kapandiB'), metin: ek });
+  else pencere({ ikon: '!', sinif: 'hata', baslik: t('acilamadiB'), metin: ek });
+}
+$('#chip').onclick = () => { const d = durumKodu(); pencere({ ikon: d === 'acik' ? '✓' : d === 'hata' ? '!' : 'i', sinif: d === 'acik' ? 'ok' : d === 'hata' ? 'hata' : 'uyari', baslik: $('#chipMetin').textContent, metin: $('#notMetin').textContent }); };
+
+/* ---------------- ekran çizimi ---------------- */
+const ADIM_IKON = [
+  '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/>',
+  '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.7 0-1 .8-1.5 1.9-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+  '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12v8M12 12 4 8M12 12l8-4"/><path d="M9 3.5 12 1l3 2.5" opacity=".0"/>'];
+const durumKodu = () => !cfg.anahtar ? 'anahtar' : S.sunucu === 'hata' ? 'hata' : S.uyaniyor ? 'uyan' : S.bagli ? 'acik' : S.baglaniyor ? 'bagl' : S.canli ? 'bekle' : 'kapali';
+function ciz() {
+  const k = durumKodu();
+  const chip = $('#chip'); chip.className = 'chip ' + ({ acik: 'acik', uyan: 'uyan', bagl: 'uyan', hata: 'hata' }[k] || '');
+  $('#chipMetin').textContent = { acik: t('chipAcik'), uyan: t('chipUyan'), bagl: t('chipBagl'), hata: t('chipHata'), bekle: t('chipBekle'), anahtar: t('chipKapali'), kapali: t('chipKapali') }[k];
+  $('#notMetin').innerHTML = { acik: t('not2'), kapali: saatIci() ? t('not1') : t('not3'), anahtar: t('not4'), hata: t('not5'), uyan: t('not1'), bagl: t('not2'), bekle: t('not6') }[k];
+  $('#kvSistem').textContent = $('#chipMetin').textContent; $('#kvCihaz').textContent = cfg.istemci;
+  if (S.uyaniyor) $('#uyanMetin').textContent = S.uyMesaj;
+
+  const hp = $('#hakPil'); hp.hidden = !S.hak || !cfg.anahtar; if (S.hak) { hp.textContent = t('hakEtiket', S.hak.kalan, S.hak.limit); hp.classList.toggle('bitti', S.hak.kalan <= 0); }
+  // resim yuvaları
+  const secili = items.filter(i => i.durum === 'secili'), uzak = items.filter(i => i.durum !== 'secili');
+  const yu = $('#yuvalar'); yu.innerHTML = '';
+  for (let n = 0; n < MAKS; n++) {
+    const it = secili[n], d = document.createElement('div');
+    if (it) { d.className = 'yuva dolu'; d.innerHTML = `<img alt="" src="${it.thumb}"><button class="x" type="button" aria-label="${t('sil')}">×</button>`; d.querySelector('.x').onclick = () => { items = items.filter(x => x !== it); ciz(); }; }
+    else { d.className = 'yuva bos'; d.innerHTML = `<div><div class="art">+</div><small>${t('ekle')}</small></div>`; d.onclick = () => $('#inGaleri').click(); }
+    yu.append(d);
+  }
+  $('#adetMetin').textContent = `${secili.length + uzak.filter(i => !i.bitti).length} / ${MAKS}`;
+
+  // işler
+  const kutu = $('#isler'); kutu.innerHTML = '';
+  uzak.forEach(it => kutu.append(isKart(it)));
+
+  // ana düğme
+  const b = $('#btnCevir'), say = secili.length;
+  const mesgul = S.isci || S.uyaniyor;
+  b.disabled = say === 0 || (S.uyaniyor);
+  b.textContent = mesgul && !say ? t('calisiyor') : say > 1 ? t('cevirN', say) : t('cevir');
+  $('#cta').hidden = !(say > 0 || mesgul) || !$('#v-olustur').classList.contains('on');
+  sonucCiz();
+}
+function isKart(it) {
+  const e = document.createElement('div'); e.className = 'is';
+  const adim = ASAMA[it.asama] ?? -1, calisan = ['calisiyor', 'yukleniyor', 'indiriliyor', 'hazir'].includes(it.durum);
+  const yz = it.durum === 'hazir' ? 100 : Math.min(100, it.yuzde), C = 2 * Math.PI * 22;
+  e.innerHTML = `<div class="is-ust"><img class="kucuk" alt="" src="${it.thumb}"><div style="min-width:0"><div class="is-ad"></div><div class="is-msg ${it.durum === 'hata' ? 'hata' : ''}"></div></div>
+    ${it.durum === 'hata' ? '' : `<div class="halka"><svg viewBox="0 0 54 54"><circle class="iz" cx="27" cy="27" r="22"/><circle class="dolu" cx="27" cy="27" r="22" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - yz / 100)}"/></svg><b>${it.durum === 'sirada' ? '·' : yz + '%'}</b></div>`}</div>`;
+  e.querySelector('.is-ad').textContent = it.ad; e.querySelector('.is-msg').textContent = it.durum === 'hazir' ? t('hazir') : it.mesaj || '';
+  if (calisan && it.durum !== 'hazir') e.insertAdjacentHTML('beforeend', `<div class="adim">${t('adim').map((a, i) => `<div class="${i < adim ? 'gec' : i === adim ? 'su' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ADIM_IKON[i]}</svg>${a}</div>`).join('')}</div>`);
+  else if (it.durum === 'sirada') e.insertAdjacentHTML('beforeend', '<div class="bar"><i style="width:30%;animation:nb 1.4s infinite"></i></div>');
+  if (it.durum === 'hazir' || it.durum === 'hata') {
+    const a = document.createElement('div'); a.className = 'is-alt';
+    if (it.durum === 'hazir') { const g = document.createElement('button'); g.className = 'btn ana ince'; g.textContent = t('ac'); g.onclick = () => goster(it.sonuc); a.append(g); }
+    else { const g = document.createElement('button'); g.className = 'btn ince'; g.textContent = t('tekrar'); g.onclick = () => { it.durum = 'secili'; ciz(); }; a.append(g); }
+    const x = document.createElement('button'); x.className = 'btn ince'; x.textContent = t('temizle'); x.onclick = () => { items = items.filter(y => y !== it); ciz(); }; a.append(x);
+    e.append(a);
+  }
+  return e;
+}
+function sonucCiz() {
+  const iz = $('#sonucIzgara'); iz.innerHTML = '';
+  sonuclar.forEach(sn => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sonuc';
+    const kapak = sn.onizleme ? URL.createObjectURL(sn.onizleme) : sn.thumb;
+    const tarih = new Date(sn.ts), gun = tarih.toDateString() === new Date().toDateString() ? t('bugun') : tarih.toLocaleDateString(cfg.dil === 'en' ? 'en' : 'tr', { day: 'numeric', month: 'short' });
+    b.innerHTML = `<div class="res" style="background-image:url('${kapak}')"><span>${['glb', 'fbx', 'obj', 'zip'].filter(f => f === 'glb' || sn.fmt[f]).map(f => f.toUpperCase()).join(' · ')}</span></div><div class="bilgi"><b></b><small>${gun} · ${tarih.toLocaleTimeString(cfg.dil === 'en' ? 'en' : 'tr', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+    b.querySelector('b').textContent = sn.ad; b.onclick = () => goster(sn.id); iz.append(b);
+  });
+  $('#sonucBos').hidden = sonuclar.length > 0; $('#sonucAdet').textContent = sonuclar.length ? String(sonuclar.length) : '';
+  const say = $('#sonucSayi'); say.hidden = !sonuclar.length || $('#v-sonuc').classList.contains('on'); say.textContent = sonuclar.length;
+}
+
+/* ---------------- 3B görüntüleyici ---------------- */
+const FORMAT = { glb: ['glb', 'model.glb'], fbx: ['fbx', 'model.fbx'], obj: ['zip', 'model_obj.zip'], zip: ['zip', 'model_hepsi.zip'] };
+let mvUrl = null;
+function goster(id) {
+  const sn = sonuclar.find(s => s.id === id); if (!sn) return; aktifSonuc = sn;
+  $('#gostAd').textContent = sn.ad; if (mvUrl) URL.revokeObjectURL(mvUrl); mvUrl = URL.createObjectURL(sn.glb);
+  $('#mv').src = mvUrl; fmtCiz(); $('#gost').showModal();
+}
+function fmtCiz() {
+  const sn = aktifSonuc; if (!sn) return; const kutu = $('#fmtListe'); kutu.innerHTML = '';
+  for (const f of ['glb', 'fbx', 'obj', 'zip']) {
+    if (f !== 'glb' && !(f in (sn.boyut || {})) && !sn.fmt[f]) continue;
+    const blob = f === 'glb' ? sn.glb : sn.fmt[f], b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.disabled = !blob;
+    const mb = blob ? (blob.size / 2 ** 20).toFixed(1) + ' MB' : '…';
+    b.innerHTML = `<span>${t('fmtAd')[f]}</span><small>${t('fmtAlt')[f]} · ${mb}</small>`; b.onclick = () => dosyaKaydet(sn, f, blob); kutu.append(b);
+  }
+}
+async function dosyaKaydet(sn, f, blob) {
+  const ad = sn.ad.replace(/[^\p{L}\p{N}_-]+/g, '_') + (f === 'obj' ? '_obj.zip' : f === 'zip' ? '_hepsi.zip' : '.' + f);
+  try {
+    const file = new File([blob], ad, { type: blob.type || 'application/octet-stream' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: sn.ad }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = ad; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 8000);
+}
+$('#gostKapat').onclick = () => $('#gost').close();
+$('#gost').addEventListener('close', () => { $('#mv').removeAttribute('src'); aktifSonuc = null; });
+$('#gostSil').onclick = () => { const sn = aktifSonuc; pencere({ ikon: '!', sinif: 'uyari', baslik: t('sonucSil'), dugmeler: [{ ad: t('iptal') }, { ad: t('sil'), ana: true, fn: () => { sonuclar = sonuclar.filter(s => s !== sn); dbSil(sn.id); $('#gost').close(); ciz(); } }] }); };
+
+/* ---------------- sekmeler ve ayarlar ---------------- */
+function gec(ad) {
+  for (const [k, v] of [['olustur', 'nOlustur'], ['sonuc', 'nSonuc'], ['ayar', 'nAyar']]) { $('#v-' + k).classList.toggle('on', k === ad); $('#' + v).classList.toggle('on', k === ad); }
+  ciz();
+}
+$('#nOlustur').onclick = () => gec('olustur'); $('#nSonuc').onclick = () => gec('sonuc'); $('#nAyar').onclick = () => gec('ayar');
+$('#anahtarGoster').onclick = () => { const i = $('#anahtarIn'), g = i.type === 'password'; i.type = g ? 'text' : 'password'; $('#anahtarGoster').textContent = g ? t('gizle') : t('goster'); };
+$('#anahtarKaydet').onclick = () => {
+  const v = $('#anahtarIn').value.trim(); if (!/^[A-Za-z0-9_-]{8,80}$/.test(v)) { toast(t('anahtarGecersiz'), true); return; }
+  cfg.anahtar = v; kaydetCfg(); toast(t('kaydedildi')); gec('olustur'); bak();
+};
+$('#cihazKaydet').onclick = () => {
+  const v = $('#cihazIn').value.trim(); if (!/^and-[A-Za-z0-9_-]{12,60}$/.test(v)) { toast(t('cihazGecersiz'), true); return; }
+  if (v !== cfg.istemci) { cfg.istemci = v; delete cfg.oturum; delete cfg.sonOlay; S.bagli = false; S.hak = null; kaydetCfg(); }
+  toast(t('kaydedildi')); ciz(); bak();
+};
+$('#dilTr').onclick = () => dilSec('tr'); $('#dilEn').onclick = () => dilSec('en');
+function dilSec(d) { cfg.dil = d; kaydetCfg(); dilUygula(); ciz(); }
+function dilUygula() {
+  document.documentElement.lang = cfg.dil;
+  document.querySelectorAll('[data-i]').forEach(e => { const v = D()[e.dataset.i]; if (typeof v === 'string') e.innerHTML = v; });
+  $('#dilTr').classList.toggle('on', cfg.dil === 'tr'); $('#dilEn').classList.toggle('on', cfg.dil === 'en');
+  $('#anahtarGoster').textContent = $('#anahtarIn').type === 'password' ? t('goster') : t('gizle');
+}
+$('#btnSifirla').onclick = () => pencere({ ikon: '!', sinif: 'uyari', baslik: t('sifirla'), metin: t('sifirlaSor'), dugmeler: [{ ad: t('iptal') }, { ad: t('evet'), ana: true, fn: () => { cfg.istemci = 'and-' + rastgele(12); cfg.gizli = rastgele(24); delete cfg.oturum; delete cfg.sonOlay; kaydetCfg(); $('#cihazIn').value = cfg.istemci; S.bagli = false; ciz(); bak(); } }] });
+let yukleOlay = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); yukleOlay = e; $('#yukleKart').hidden = false; });
+$('#btnYukle').onclick = async () => { if (!yukleOlay) return; yukleOlay.prompt(); await yukleOlay.userChoice; yukleOlay = null; $('#yukleKart').hidden = true; };
+addEventListener('appinstalled', () => { $('#yukleKart').hidden = true; });
+
+/* ---------------- başlangıç ---------------- */
+(async () => {
+  dilUygula(); $('#cihazIn').value = cfg.istemci; if (cfg.anahtar) $('#anahtarIn').value = cfg.anahtar;
+  db = await dbAc(); sonuclar = (await dbOku()).sort((a, b) => b.ts - a.ts).slice(0, 12);
+  ciz(); if (!cfg.anahtar) gec('ayar'); else bak();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+})();
+</script>
+</body>
+</html>

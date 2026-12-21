@@ -6,3 +6,26 @@ services:
     buildCommand: "echo hazir"
     startCommand: "python server.py"
     healthCheckPath: /saglik
+    envVars:
+      # Kaggle > Settings > API > "Create New Token" ile inen kaggle.json içindeki değerler
+      - key: KAGGLE_USERNAME
+        sync: false
+      - key: KAGGLE_KEY
+        sync: false
+      # İsteğe bağlı: not defterinin tam adı (kullanici/not-defteri-adi). Boşsa KAGGLE_USERNAME/gorsel3d-servis kullanılır.
+      - key: KAGGLE_KERNEL
+        sync: false
+      # Günlük hak (cihaz başına, Türkiye saatiyle gün). İsteğe bağlı; varsayılan PC 2 + Android 2.
+      - key: GUNLUK_HAK_PC
+        value: "4"
+      - key: GUNLUK_HAK_ANDROID
+        value: "4"
+      # ---- VoxeraMeta (aynı Kaggle hesabı, ikinci not defteri) ----
+      - key: KAPI_SECRET            # VoxeraMeta Render'daki KAPI_SECRET ile AYNI (en az 16 karakter)
+        sync: false
+      - key: VOXERA_COLAB_SECRET    # VoxeraMeta Render'daki COLAB_SECRET ile AYNI
+        sync: false
+      - key: VOXERA_RENDER_URL
+        value: https://voxerameta-ai-backend.onrender.com
+      - key: VOXERA_DATASET         # isteğe bağlı: kullanici/voxerameta-modeller (yoksa modeller internetten iner)
+        sync: false
