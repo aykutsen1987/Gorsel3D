@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Yönetim</title>
+<style>
+:root{--bg:#0b1117;--kart:#121b24;--kart2:#17232f;--cizgi:#24323f;--yazi:#e9f2f6;--soluk:#8fa4b1;--ana:#4fc3f7;--iyi:#4cd08b;--uyari:#f5b94a;--kotu:#f06a6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--yazi);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+.kap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:20px;margin:0}
+h2{font-size:13px;margin:0 0 10px;color:var(--soluk);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.ust{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ust .bosluk{flex:1}
+.soluk{color:var(--soluk)}
+.kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;padding:14px;margin-bottom:12px}
+.izgara{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.izgara>.kart{margin:0}
+.rozet{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--kart2);border:1px solid var(--cizgi)}
+.rozet i{width:8px;height:8px;border-radius:50%;background:var(--soluk)}
+.rozet.iyi i{background:var(--iyi)}.rozet.uyari i{background:var(--uyari)}.rozet.kotu i{background:var(--kotu)}
+.satir{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--cizgi)}
+.satir:last-child{border-bottom:0}
+.buyuk{font-size:26px;font-weight:700}
+.cubuk{height:12px;border-radius:99px;background:var(--kart2);overflow:hidden;display:flex;margin:8px 0 6px}
+.cubuk b{display:block;height:100%}
+.tablo{width:100%;border-collapse:collapse;font-size:13px}
+.tablo th{text-align:left;color:var(--soluk);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--cizgi);white-space:nowrap}
+.tablo td{padding:6px 8px;border-bottom:1px solid var(--cizgi);vertical-align:top}
+.kaydir{overflow-x:auto}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+input,button,select{font:inherit;color:var(--yazi);background:var(--kart2);border:1px solid var(--cizgi);border-radius:10px;padding:9px 12px}
+button{cursor:pointer}button.ana{background:var(--ana);color:#06222e;border:0;font-weight:700}
+.giris{max-width:420px;margin:12vh auto 0}
+.giris input{width:100%;margin:10px 0}
+.hata{color:var(--kotu);min-height:20px}
+.sekme{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.sekme button{padding:5px 12px;font-size:13px}.sekme button.ac{background:var(--ana);color:#06222e;border:0;font-weight:700}
+.t-hak_al{color:var(--iyi)}.t-red,.t-hata{color:var(--kotu)}.t-iade{color:var(--uyari)}.t-kaggle,.t-kaggle_baslat,.t-tunel,.t-uyandir{color:var(--ana)}
+.not{font-size:12px;color:var(--soluk);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="kap">
+
+<div id="giris" class="giris kart" hidden>
+  <h1>Yönetim</h1>
+  <p class="soluk">Yönetici şifresini yapıştır.</p>
+  <input id="sifre" type="password" autocomplete="off" spellcheck="false" placeholder="Şifre">
+  <div class="hata" id="girisHata"></div>
+  <button class="ana" id="gir" type="button">Aç</button>
+</div>
+
+<div id="panel" hidden>
+  <div class="ust">
+    <h1>Görsel3D · VoxeraMeta yönetim</h1>
+    <span class="rozet" id="saatRozet"><i></i><span></span></span>
+    <span class="bosluk"></span>
+    <span class="soluk" id="guncel"></span>
+    <button id="yenile" type="button">Yenile</button>
+    <button id="cik" type="button">Çıkış</button>
+  </div>
+
+  <div class="izgara">
+    <div class="kart" id="kG"></div>
+    <div class="kart" id="kV"></div>
+    <div class="kart" id="kH"></div>
+  </div>
+
+  <div class="kart" style="margin-top:12px">
+    <h2>Bugün (Türkiye saati)</h2>
+    <div class="izgara" id="bugun"></div>
+  </div>
+
+  <div class="kart">
+    <h2>Son 7 gün · alınan hak</h2>
+    <div class="kaydir"><table class="tablo" id="gunluk"></table></div>
+  </div>
+
+  <div class="kart">
+    <h2>Cihazlar</h2>
+    <div class="kaydir"><table class="tablo" id="cihazlar"></table></div>
+    <div class="not">PC ve Android ayrı havuz. Bugün sütunu: o cihazın bugün harcadığı hak / günlük sınır (Görsel3D + VoxeraMeta toplamı).</div>
+  </div>
+
+  <div class="kart">
+    <h2>Olay akışı</h2>
+    <div class="sekme" id="sekme"></div>
+    <div class="kaydir"><table class="tablo" id="olaylar"></table></div>
+  </div>
+
+  <div class="not">Kayıtlar Render belleğinde ve geçici diskte tutulur; Render uyur veya yeniden dağıtılırsa eski kayıtlar silinebilir. Kaggle GPU saati bu sunucunun gördüğü çalışma süresinden hesaplanan tahmindir; kesin değer Kaggle → Settings sayfasındadır.</div>
+</div>
+
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let sifre = '', zamanlayici = 0, filtre = 'hepsi', son = null;
+try { sifre = sessionStorage.getItem('ys') || ''; } catch (e) {}
+
+const tarih = t => t ? new Date(t * 1000).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+const saat = t => t ? new Date(t * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+const kisa = id => id.length > 16 ? id.slice(0, 14) + '…' : id;
+const once = t => { if (!t) return '—'; const d = Math.max(0, Math.round(Date.now() / 1000 - t)); return d < 60 ? d + ' sn önce' : d < 3600 ? Math.round(d / 60) + ' dk önce' : d < 86400 ? Math.round(d / 3600) + ' sa önce' : Math.round(d / 86400) + ' gün önce'; };
+const KD = { queued: ['Sırada', 'uyari'], running: ['Çalışıyor', 'iyi'], complete: ['Kapalı (bitti)', ''], error: ['Hata ile bitti', 'kotu'], cancelacknowledged: ['İptal', ''], cancelrequested: ['İptal', ''] };
+const TUR = { hak_al: 'Hak alındı', iade: 'Hak iade', red: 'Reddedildi', hata: 'Hata', kaggle: 'Kaggle', kaggle_baslat: 'Kaggle başlatıldı', tunel: 'Bağlantı', uyandir: 'Uyandırma', yeni_cihaz: 'Yeni cihaz' };
+const SERVIS = { gorsel3d: 'Görsel3D', voxerameta: 'VoxeraMeta', '': '' };
+
+function rozet(metin, sinif) { const r = E('span', 'rozet ' + (sinif || '')); r.append(E('i'), E('span', '', metin)); return r; }
+function satir(a, b) { const s = E('div', 'satir'); s.append(E('span', 'soluk', a)); const v = E('span'); if (b instanceof Node) v.append(b); else v.textContent = b; s.append(v); return s; }
+
+function servisKart(el, ad, d, ekstra) {
+  el.replaceChildren(E('h2', '', ad));
+  const [m, c] = KD[d.kaggle] || [d.kaggle ? d.kaggle : 'Bilinmiyor', ''];
+  el.append(satir('Kaggle', rozet(m, c)));
+  if (ekstra) el.append(...ekstra);
+  el.append(satir('Uyandırma', d.uyaniyor ? rozet('Başlatılıyor', 'uyari') : '—'));
+  if (d.hata) el.append(satir('Son hata', E('span', 'hata', d.hata)));
+  el.append(satir('Kontrol', once(d.kontrol)));
+  el.append(satir('Not defteri', E('span', 'mono', d.kernel)));
+}
+
+function ciz(v) {
+  son = v;
+  const sr = $('#saatRozet'); sr.className = 'rozet ' + (v.saat_ici ? 'iyi' : 'kotu');
+  sr.lastChild.textContent = (v.saat_ici ? 'Sistem açık saatte' : 'Sistem kapalı saatte') + ' (' + String(v.acilis).padStart(2, '0') + ':00–' + String(v.kapanis).padStart(2, '0') + ':00)';
+  $('#guncel').textContent = 'Güncellendi ' + saat(v.simdi);
+
+  const g = v.servis.gorsel3d, t = { acik: ['Açık', 'iyi'], kapali: ['Kapalı', ''], yok: ['Hiç açılmadı', ''] }[g.tunel];
+  servisKart($('#kG'), 'Görsel3D', g, [satir('Uygulama bağlantısı', rozet(t[0], t[1])), satir('Son sinyal', once(g.son_gorulme))]);
+  servisKart($('#kV'), 'VoxeraMeta', v.servis.voxerameta);
+
+  const h = v.hafta, top = h.gorsel3d_saat + h.voxerameta_saat, kH = $('#kH');
+  kH.replaceChildren(E('h2', '', 'Kaggle haftalık GPU (tahmin)'));
+  const b = E('div', 'buyuk', top.toFixed(1) + ' / ' + h.limit_saat + ' sa'); kH.append(b);
+  const cb = E('div', 'cubuk');
+  const p1 = E('b'); p1.style.cssText = 'background:#4fc3f7;width:' + Math.min(100, h.gorsel3d_saat / h.limit_saat * 100) + '%';
+  const p2 = E('b'); p2.style.cssText = 'background:#b794f6;width:' + Math.min(100 - Math.min(100, h.gorsel3d_saat / h.limit_saat * 100), h.voxerameta_saat / h.limit_saat * 100) + '%';
+  cb.append(p1, p2); kH.append(cb);
+  kH.append(satir('Görsel3D', h.gorsel3d_saat.toFixed(2) + ' sa'), satir('VoxeraMeta', h.voxerameta_saat.toFixed(2) + ' sa'),
+    satir('Kalan (tahmin)', Math.max(0, h.limit_saat - top).toFixed(1) + ' sa'), satir('Hafta başı (UTC)', tarih(h.baslangic)), satir('Yenilenme', tarih(h.bitis)));
+
+  const bg = $('#bugun'); bg.replaceChildren();
+  const bk = (a, d) => { const x = E('div'); x.append(E('div', 'soluk', a), E('div', 'buyuk', String(d))); return x; };
+  const u = v.bugun;
+  bg.append(bk('Görsel3D hak', u.gorsel3d), bk('VoxeraMeta hak', u.voxerameta), bk('PC', u.PC), bk('Android', u.Android), bk('Farklı cihaz', u.cihaz), bk('Reddedilen', u.red), bk('İade', u.iade));
+
+  tablo($('#gunluk'), ['Gün', 'Görsel3D', 'VoxeraMeta', 'Farklı cihaz'], v.gunluk.slice().reverse().map(x => [x.gun, x.gorsel3d, x.voxerameta, x.cihaz]));
+  tablo($('#cihazlar'), ['Cihaz', 'Tür', 'Bugün', 'Görsel3D (toplam)', 'VoxeraMeta (toplam)', 'İlk görülme', 'Son görülme'],
+    v.cihazlar.map(c => [[c.id, 'mono'], c.tip, c.bugun + ' / ' + c.limit, c.gorsel3d, c.voxerameta, tarih(c.ilk), once(c.son)]));
+  sekmeCiz();
+  olayCiz();
+}
+
+function tablo(el, baslik, satirlar) {
+  const th = E('thead'), tr = E('tr'); baslik.forEach(b => tr.append(E('th', '', b))); th.append(tr);
+  const tb = E('tbody');
+  if (!satirlar.length) { const r = E('tr'), d = E('td', 'soluk', 'Kayıt yok'); d.colSpan = baslik.length; r.append(d); tb.append(r); }
+  satirlar.forEach(s => { const r = E('tr'); s.forEach(h => { const [m, c] = Array.isArray(h) ? h : [h, '']; r.append(E('td', c, String(m))); }); tb.append(r); });
+  el.replaceChildren(th, tb);
+}
+
+function sekmeCiz() {
+  const s = $('#sekme'); s.replaceChildren();
+  [['hepsi', 'Hepsi'], ['gorsel3d', 'Görsel3D'], ['voxerameta', 'VoxeraMeta'], ['red', 'Reddedilenler'], ['hata', 'Hatalar']].forEach(([k, a]) => {
+    const b = E('button', filtre === k ? 'ac' : '', a); b.type = 'button'; b.onclick = () => { filtre = k; sekmeCiz(); olayCiz(); }; s.append(b);
+  });
+}
+
+function olayCiz() {
+  if (!son) return;
+  const liste = son.olaylar.filter(o => filtre === 'hepsi' || (filtre === 'red' ? o.tur === 'red' : filtre === 'hata' ? o.tur === 'hata' : o.s === filtre));
+  tablo($('#olaylar'), ['Saat', 'Servis', 'Olay', 'Cihaz', 'Ayrıntı'],
+    liste.map(o => [tarih(o.t), SERVIS[o.s] || '', [TUR[o.tur] || o.tur, 't-' + o.tur], o.i ? [kisa(o.i) + ' (' + (o.i.startsWith('and-') ? 'Android' : 'PC') + ')', 'mono'] : '', o.d]));
+}
+
+async function getir() {
+  let r;
+  try { r = await fetch('/yonetim/veri', { method: 'POST', headers: { 'X-Admin-Sifre': sifre, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' }); }
+  catch (e) { $('#guncel').textContent = 'Sunucuya ulaşılamadı (uyanıyor olabilir)…'; return false; }
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 || r.status === 424 || r.status === 429) { cikis(j.hata || 'Hata'); return false; }
+  if (!r.ok) { $('#guncel').textContent = j.hata || 'Hata ' + r.status; return false; }
+  ciz(j); return true;
+}
+
+function cikis(mesaj) {
+  clearInterval(zamanlayici); sifre = ''; try { sessionStorage.removeItem('ys'); } catch (e) {}
+  $('#panel').hidden = true; $('#giris').hidden = false; $('#girisHata').textContent = mesaj || '';
+}
+
+async function ac() {
+  $('#giris').hidden = true; $('#panel').hidden = false;
+  if (await getir()) { clearInterval(zamanlayici); zamanlayici = setInterval(() => { if (!document.hidden) getir(); }, 15000); }
+}
+
+$('#gir').onclick = () => { const v = $('#sifre').value.trim(); if (!v) return; sifre = v; try { sessionStorage.setItem('ys', v); } catch (e) {} $('#sifre').value = ''; ac(); };
+$('#sifre').onkeydown = e => { if (e.key === 'Enter') $('#gir').click(); };
+$('#yenile').onclick = getir;
+$('#cik').onclick = () => cikis('');
+if (sifre) ac(); else $('#giris').hidden = false;
+</script>
+</body>
+</html>

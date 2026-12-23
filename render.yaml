@@ -29,3 +29,8 @@ services:
         value: https://voxerameta-ai-backend.onrender.com
       - key: VOXERA_DATASET         # isteğe bağlı: kullanici/voxera-heart-ana,kullanici/voxera-heart-codec,kullanici/voxera-ace (virgülle; yoksa modeller internetten iner)
         sync: false
+      # ---- Yönetim sayfası: https://SUNUCU-ADIN.onrender.com/yonetim ----
+      - key: ADMIN_SIFRE            # en az 12 karakter, tahmin edilmesi zor bir şifre (boşsa sayfa kapalı kalır)
+        sync: false
+      - key: KAGGLE_HAFTALIK_SAAT   # isteğe bağlı: haftalık GPU sınırı (varsayılan 30)
+        value: "30"

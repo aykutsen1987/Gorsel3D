@@ -10,6 +10,7 @@
 # (/colab/* yolları eski adıyla kaldı; Kaggle hücresi bunları kullanıyor, değiştirme.)
 # Uyandırma için Render ortam değişkenleri: KAGGLE_USERNAME, KAGGLE_KEY  (isteğe bağlı: KAGGLE_KERNEL, KAGGLE_DATASET)
 #
+# GET /yonetim  -> yönetim sayfası (şifre: Render ortam değişkeni ADMIN_SIFRE, en az 12 karakter); yalnızca okuma.
 # GET /app/  -> Android uygulaması (PWA, sunucu/app klasörü). Chrome > ⋮ > "Ana ekrana ekle" ile uygulama gibi kurulur.
 #
 # Eşleştirme anahtarını uygulama üretir; sunucu yalnızca SHA-256 özetini saklar. Kayıtlar bellekte tutulur
@@ -59,6 +60,161 @@ SERVISLER = ("gorsel3d", "voxerameta")
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")      # Android uygulaması (PWA) dosyaları: /app/ adresinden sunulur
 TUR = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json",
        ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".css": "text/css; charset=utf-8"}
+
+
+# ---- Yönetim sayfası (yalnızca okuma): GET /yonetim  +  POST /yonetim/veri (başlık X-Admin-Sifre) ----
+ADMIN_SIFRE = os.environ.get("ADMIN_SIFRE", "").strip()                  # en az 12 karakter; boşsa yönetim sayfası kapalı
+ADMIN_DOSYA = os.environ.get("ADMIN_DOSYA", "/tmp/gorsel3d_yonetim.json")
+ADMIN_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "yonetim.html")
+KAGGLE_HAFTALIK_SAAT = float(os.environ.get("KAGGLE_HAFTALIK_SAAT", "30"))
+KAGGLE_HAFTA_GUNU = int(os.environ.get("KAGGLE_HAFTA_GUNU", "5"))        # haftalık kotanın yenilendiği gün (UTC): 0=Pzt ... 5=Cmt (yaklaşık; Kaggle sayfasındaki sayı esastır)
+LA = threading.Lock()
+OLAYLAR = deque(maxlen=5000)
+CIHAZ = {}                                                                # istemci -> {ilk, son, gorsel3d, voxerameta}
+HAFTA = {"b": "", "gorsel3d": 0.0, "voxerameta": 0.0}                    # Kaggle GPU çalışma süresi tahmini (saniye)
+KD = {s: {"d": None, "ts": 0.0} for s in ("gorsel3d", "voxerameta")}      # Kaggle not defteri durumları (önbellek)
+ADM = {"kirli": False, "izle_kadar": 0.0, "yoklama": 0.0, "basarisiz": defaultdict(list), "genel": []}
+
+
+def olay(tur, servis="", ist="", detay=""):
+    t = int(time.time())
+    with LA:
+        OLAYLAR.append({"t": t, "tur": tur, "s": servis, "i": ist, "d": str(detay)[:160]})
+        if ist:
+            c = CIHAZ.get(ist)
+            if not c:
+                CIHAZ[ist] = c = {"ilk": t, "son": t, "gorsel3d": 0, "voxerameta": 0}
+                OLAYLAR.append({"t": t, "tur": "yeni_cihaz", "s": servis, "i": ist, "d": ""})
+                if len(CIHAZ) > 3000: del CIHAZ[min(CIHAZ, key=lambda k: CIHAZ[k]["son"])]
+            c["son"] = t
+            if servis in ("gorsel3d", "voxerameta"):
+                if tur == "hak_al": c[servis] += 1
+                elif tur == "iade" and c[servis] > 0: c[servis] -= 1
+        ADM["kirli"] = True
+
+
+def admin_yukle():
+    try:
+        with open(ADMIN_DOSYA, encoding="utf-8") as f: d = json.load(f)
+        OLAYLAR.extend(d.get("olaylar", [])); CIHAZ.update(d.get("cihazlar", {})); HAFTA.update(d.get("hafta", {}))
+    except Exception: pass
+
+
+def admin_yaz():
+    with LA:
+        d = {"olaylar": list(OLAYLAR), "cihazlar": CIHAZ, "hafta": HAFTA}
+        ADM["kirli"] = False
+        try:
+            tmp = ADMIN_DOSYA + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f)
+            os.replace(tmp, ADMIN_DOSYA)
+        except Exception: pass
+
+
+def hafta_basi():
+    """Haftalık kota penceresinin başlangıcı (UTC, KAGGLE_HAFTA_GUNU 00:00)"""
+    n = datetime.now(timezone.utc)
+    return (n - timedelta(days=(n.weekday() - KAGGLE_HAFTA_GUNU) % 7)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def durum_izle(servis, simdi):
+    kernel = KAGGLE_KERNEL_V if servis == "voxerameta" else KAGGLE_KERNEL
+    d = kaggle_durum(kernel)
+    if d is None: return
+    with LA:
+        k = KD[servis]; onceki, ts = k["d"], k["ts"]
+        k["d"], k["ts"] = d, simdi
+        b = hafta_basi().strftime("%Y-%m-%d")
+        if HAFTA["b"] != b: HAFTA.update(b=b, gorsel3d=0.0, voxerameta=0.0)
+        if d == "running" and onceki == "running" and 0 < simdi - ts < 400: HAFTA[servis] += simdi - ts; ADM["kirli"] = True
+        if d in ("queued", "running"): ADM["izle_kadar"] = max(ADM["izle_kadar"], simdi + 3600)
+    if d != onceki and not (onceki is None and d not in ("queued", "running")):
+        olay("kaggle", servis, "", f"{onceki or '-'} → {d}")
+
+
+def izleyici():
+    ilk = True
+    while True:
+        simdi = time.time()
+        try:
+            if ADM["izle_kadar"] > simdi or ilk:
+                if simdi - ADM["yoklama"] >= 60:
+                    ADM["yoklama"] = simdi
+                    for s in ("gorsel3d", "voxerameta"): durum_izle(s, simdi)
+            ilk = False
+            if ADM["kirli"]: admin_yaz()
+        except Exception: pass
+        time.sleep(15)
+
+
+def yoklama_tetikle():
+    """yönetim sayfası açıkken durumlar 45 sn'den eskiyse arka planda yenile (isteği bekletmez)"""
+    simdi = time.time()
+    if simdi - ADM["yoklama"] < 45: return
+    ADM["yoklama"] = simdi
+    def is_():
+        for s in ("gorsel3d", "voxerameta"):
+            try: durum_izle(s, time.time())
+            except Exception: pass
+    threading.Thread(target=is_, daemon=True).start()
+
+
+def tr_gun(t):
+    return (datetime.fromtimestamp(t, timezone.utc) + timedelta(hours=3)).strftime("%Y-%m-%d")
+
+
+def tip(ist):
+    return "Android" if ist.startswith("and-") else "PC"
+
+
+def yonetim_veri(sifre, ip):
+    if len(ADMIN_SIFRE) < 12: raise Hata(424, "Yönetim kapalı: Render'da ADMIN_SIFRE (en az 12 karakter) tanımlı değil")
+    simdi = time.time()
+    with LA:
+        for k in [k for k, v in ADM["basarisiz"].items() if not [t for t in v if simdi - t < 900]]: del ADM["basarisiz"][k]
+        b = [t for t in ADM["basarisiz"].get(ip, []) if simdi - t < 900]
+        ADM["genel"] = [t for t in ADM["genel"] if simdi - t < 900]
+        if len(b) >= 5 or len(ADM["genel"]) >= 40: raise Hata(429, "Çok fazla hatalı deneme. 15 dakika sonra tekrar dene")
+    if not hmac.compare_digest(hashlib.sha256(sifre.encode()).digest(), hashlib.sha256(ADMIN_SIFRE.encode()).digest()):
+        with LA: ADM["basarisiz"][ip] = b + [simdi]; ADM["genel"].append(simdi)
+        raise Hata(401, "Şifre yanlış")
+    yoklama_tetikle()
+    with LA:
+        olaylar = list(OLAYLAR); cihazlar = {k: dict(v) for k, v in CIHAZ.items()}
+        hafta = dict(HAFTA); kd = {k: dict(v) for k, v in KD.items()}
+    with L:
+        simdi_tr = tr_gun(simdi)
+        hak = {a.split("|", 1)[1]: n for a, n in HAK.items() if a.startswith(simdi_tr + "|")}
+        v = max(KAYIT.values(), key=lambda x: x["ts"]) if KAYIT else None
+        tunel = "yok" if not v else ("kapali" if v["kapali"] or simdi - v["ts"] > CANLI else "acik")
+        son_gorulme = int(v["ts"]) if v else 0
+        uy, uyv = dict(UYAN), dict(UYAN_V)
+    bugun = {"gorsel3d": 0, "voxerameta": 0, "PC": 0, "Android": 0, "red": 0, "iade": 0, "cihaz": set()}
+    gunluk = {}
+    for o in olaylar:
+        g = tr_gun(o["t"])
+        if o["tur"] == "hak_al" and o["s"] in ("gorsel3d", "voxerameta"):
+            x = gunluk.setdefault(g, {"gorsel3d": 0, "voxerameta": 0, "cihaz": set()}); x[o["s"]] += 1; x["cihaz"].add(o["i"])
+            if g == simdi_tr: bugun[o["s"]] += 1; bugun[tip(o["i"])] += 1; bugun["cihaz"].add(o["i"])
+        elif g == simdi_tr and o["tur"] == "red": bugun["red"] += 1
+        elif g == simdi_tr and o["tur"] == "iade": bugun["iade"] += 1
+    bugun["cihaz"] = len(bugun["cihaz"])
+    hb = hafta_basi()
+    return {
+        "simdi": int(simdi), "saat_ici": calisma_saati(), "acilis": ACILIS, "kapanis": KAPANIS,
+        "limit": {"PC": HAK_PC, "Android": HAK_ANDROID},
+        "servis": {
+            "gorsel3d": {"kaggle": kd["gorsel3d"]["d"], "kontrol": int(kd["gorsel3d"]["ts"]), "tunel": tunel, "son_gorulme": son_gorulme, "uyaniyor": uy["calisiyor"], "hata": uy["hata"], "kernel": KAGGLE_KERNEL},
+            "voxerameta": {"kaggle": kd["voxerameta"]["d"], "kontrol": int(kd["voxerameta"]["ts"]), "uyaniyor": uyv["calisiyor"], "hata": uyv["hata"], "kernel": KAGGLE_KERNEL_V},
+        },
+        "hafta": {"baslangic": int(hb.timestamp()), "bitis": int((hb + timedelta(days=7)).timestamp()), "limit_saat": KAGGLE_HAFTALIK_SAAT,
+                  "gorsel3d_saat": round(hafta["gorsel3d"] / 3600, 2), "voxerameta_saat": round(hafta["voxerameta"] / 3600, 2)},
+        "bugun": bugun,
+        "gunluk": [{"gun": g, "gorsel3d": x["gorsel3d"], "voxerameta": x["voxerameta"], "cihaz": len(x["cihaz"])} for g, x in sorted(gunluk.items())[-7:]],
+        "cihazlar": sorted([{"id": k, "tip": tip(k), "ilk": c["ilk"], "son": c["son"], "gorsel3d": c["gorsel3d"], "voxerameta": c["voxerameta"],
+                             "bugun": hak.get(k, 0), "limit": HAK_ANDROID if k.startswith("and-") else HAK_PC} for k, c in cihazlar.items()], key=lambda x: -x["son"])[:300],
+        "olaylar": olaylar[-200:][::-1],
+    }
 
 
 def notebook_var():
@@ -136,6 +292,8 @@ def kaggle_baslat(servis="gorsel3d"):
         "isPrivate": True, "enableGpu": True, "enableInternet": True, "datasetDataSources": veri,
         "competitionDataSources": [], "kernelDataSources": [], "modelDataSources": [], "categoryIds": []})
     if d.get("error"): raise RuntimeError("Kaggle: " + str(d["error"])[:300])
+    ADM["izle_kadar"] = max(ADM["izle_kadar"], time.time() + 3 * 3600); ADM["yoklama"] = 0.0
+    olay("kaggle_baslat", "voxerameta" if v else "gorsel3d", "", "not defteri gönderildi")
 
 
 def baska_servis_mesgul(servis):
@@ -162,6 +320,7 @@ def uyandir_is(k):
             time.sleep(10)                            # kapanış tamamlanana kadar bekle, sonra yeniden başlat
         kaggle_baslat()
     except Exception as e:
+        olay("hata", "gorsel3d", "", str(e)); 
         with L: UYAN.update(hata=str(e)[:300], ts=0.0)
     finally:
         with L: UYAN["calisiyor"] = False
@@ -173,6 +332,7 @@ def uyandir_voxera():
         if d in ("queued", "running"): return              # zaten açılıyor/çalışıyor
         kaggle_baslat("voxerameta")
     except Exception as e:
+        olay("hata", "voxerameta", "", str(e))
         with L: UYAN_V.update(hata=str(e)[:300], ts=0.0)
     finally:
         with L: UYAN_V["calisiyor"] = False
@@ -187,21 +347,27 @@ def kapi(yol, g, gizli):
     if yol == "/kapi/durum":
         with L: return {"calisiyor": UYAN_V["calisiyor"], "hata": UYAN_V["hata"], "hak": hak_durumu(ist)}
     if yol == "/kapi/iade":
-        with L: return hak_durumu(ist, -1)
+        with L: r = hak_durumu(ist, -1)
+        olay("iade", "voxerameta", ist, f"kalan {r['kalan']}"); return r
     if yol != "/kapi/baslat": raise Hata(404, "Yok")
-    if not calisma_saati(): raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
+    if not calisma_saati(): olay("red", "voxerameta", ist, "çalışma saati dışı"); raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
     uyandir = bool(g.get("uyandir"))
     if uyandir:
         if not ((KAGGLE_USER and KAGGLE_KEY) or KAGGLE_TOKEN): raise Hata(424, "Uyandırma ayarlı değil: Render'da KAGGLE_USERNAME / KAGGLE_KEY eksik")
         if not os.path.exists(NOTEBOOK_V): raise Hata(424, "kaggle_voxera.ipynb dosyası sunucu klasöründe yok")
         if not VOXERA_SECRET: raise Hata(424, "Render'da VOXERA_COLAB_SECRET eksik")
-        if baska_servis_mesgul("voxerameta"): raise Hata(409, MESGUL_MESAJ["voxerameta"], {"dialog": "mesgul"})   # hak harcanmadan reddedilir
-    with L: hk = hak_durumu(ist, 1)
+        if baska_servis_mesgul("voxerameta"): olay("red", "voxerameta", ist, "GPU Görsel3D'de meşgul"); raise Hata(409, MESGUL_MESAJ["voxerameta"], {"dialog": "mesgul"})   # hak harcanmadan reddedilir
+    try:
+        with L: hk = hak_durumu(ist, 1)
+    except Hata:
+        olay("red", "voxerameta", ist, "günlük hak doldu"); raise
+    olay("hak_al", "voxerameta", ist, f"kalan {hk['kalan']}")
     if uyandir:
         with L:
             if not UYAN_V["calisiyor"] and time.time() - UYAN_V["ts"] > 180:
                 UYAN_V.update(ts=time.time(), hata="", calisiyor=True)
                 threading.Thread(target=uyandir_voxera, daemon=True).start()
+                olay("uyandir", "voxerameta", ist, "uyandırma başlatıldı")
     return {"durum": "uyaniyor" if uyandir else "acik", "hak": hk}
 
 
@@ -235,13 +401,15 @@ def isle(yol, g):
             eski = KAYIT.get(k)
             oturum = oturum or "o"
             yeni_oturum = not eski or eski["oturum"] != oturum or eski["kapali"]
-            if yeni_oturum: ISTEMCI.pop(k, None)      # servis yeniden açıldı: önceki onaylar geçersiz, herkes yeniden onaylar
+            if yeni_oturum: ISTEMCI.pop(k, None); olay("tunel", "gorsel3d", "", "sistem açıldı")      # servis yeniden açıldı: önceki onaylar geçersiz, herkes yeniden onaylar
             UYAN["ts"] = 0.0                          # servis ayağa kalktı: bekleme süresi biter (kapanınca yeniden uyandırılabilir)
             KAYIT[k] = {"adres": adres, "sifre": sifre, "konu": konu, "oturum": oturum, "ts": simdi, "kapali": False,
                         "olay": oturum + (":" + str(int(simdi)) if yeni_oturum and eski and eski["oturum"] == oturum else "")}
             return {"ok": True}
         if yol == "/colab/kapat":
-            if k in KAYIT: KAYIT[k].update(kapali=True, ts=simdi)
+            if k in KAYIT:
+                if not KAYIT[k]["kapali"]: olay("tunel", "gorsel3d", "", "sistem kapandı")
+                KAYIT[k].update(kapali=True, ts=simdi)
             UYAN["ts"] = 0.0
             return {"ok": True}
         if yol == "/pc/bak":
@@ -256,8 +424,12 @@ def isle(yol, g):
             ist, islem, servis = str(g.get("istemci", "")), str(g.get("islem", "bak")), str(g.get("servis", "gorsel3d"))
             if not ANAHTAR.fullmatch(ist): raise Hata(400, "Geçersiz istemci")
             if servis not in SERVISLER or islem not in ("bak", "al", "iade"): raise Hata(400, "Geçersiz istek")
-            if islem == "al" and not calisma_saati(): raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
-            return hak_durumu(ist, {"bak": 0, "al": 1, "iade": -1}[islem])
+            if islem == "al" and not calisma_saati(): olay("red", servis, ist, "çalışma saati dışı"); raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
+            try: r = hak_durumu(ist, {"bak": 0, "al": 1, "iade": -1}[islem])
+            except Hata: olay("red", servis, ist, "günlük hak doldu"); raise
+            if islem == "al": olay("hak_al", servis, ist, f"kalan {r['kalan']}")
+            elif islem == "iade": olay("iade", servis, ist, f"kalan {r['kalan']}")
+            return r
         if yol == "/pc/uyandir":
             if not calisma_saati(): raise Hata(403, KAPALI_MESAJ)
             v = KAYIT.get(k)
@@ -267,6 +439,7 @@ def isle(yol, g):
             if not notebook_var(): raise Hata(424, "Uyandırma ayarlı değil: kaggle_notebook.ipynb dosyası GitHub'daki sunucu klasöründe (server.py ile aynı yerde) yok")
             UYAN.update(ts=simdi, hata="", calisiyor=True)
             threading.Thread(target=uyandir_is, args=(k,), daemon=True).start()
+            olay("uyandir", "gorsel3d", "", "uyandırma başlatıldı")
             return {"durum": "uyaniyor"}
         if yol == "/pc/onay":
             v = KAYIT.get(k)
@@ -316,10 +489,19 @@ class Istek(BaseHTTPRequestHandler):
         if ad == "sw.js": s.send_header("Service-Worker-Allowed", "/app/")
         s.cors(); s.end_headers(); s.wfile.write(b)
 
+    def yonetim_sayfa(s):
+        try:
+            with open(ADMIN_HTML, "rb") as f: b = f.read()
+        except OSError: return s.yanit(404, {"hata": "Yok"})
+        s.send_response(200); s.send_header("Content-Type", "text/html; charset=utf-8"); s.send_header("Content-Length", str(len(b)))
+        s.send_header("Cache-Control", "no-store"); s.send_header("X-Robots-Tag", "noindex, nofollow"); s.send_header("Referrer-Policy", "no-referrer")
+        s.end_headers(); s.wfile.write(b)
+
     def do_GET(s):
         if s.path in ("/", "/saglik"): return s.yanit(200, b'{"ok":true,"app":"Gorsel3D"}')
         if s.path == "/app": s.send_response(301); s.send_header("Location", "/app/"); s.send_header("Content-Length", "0"); s.end_headers(); return
         if s.path.startswith("/app/"): return s.statik()
+        if s.path.split("?")[0] in ("/yonetim", "/yonetim/"): return s.yonetim_sayfa()
         s.yanit(404, {"hata": "Yok"})
 
     def do_HEAD(s): s.do_GET()
@@ -338,6 +520,7 @@ class Istek(BaseHTTPRequestHandler):
             try: g = json.loads(s.rfile.read(n) or b"{}")
             except ValueError: raise Hata(400, "Geçersiz JSON")
             if not isinstance(g, dict): raise Hata(400, "Geçersiz JSON")
+            if s.path == "/yonetim/veri": return s.yanit(200, yonetim_veri(s.headers.get("X-Admin-Sifre", ""), (s.headers.get("X-Forwarded-For") or s.client_address[0]).split(",")[-1].strip()))
             if s.path.startswith("/kapi/"): s.yanit(200, kapi(s.path, g, s.headers.get("X-Kapi-Secret", "")))
             else: s.yanit(200, isle(s.path, g))
         except Hata as e: s.yanit(e.kod, {"hata": str(e), **e.ek})
@@ -345,6 +528,8 @@ class Istek(BaseHTTPRequestHandler):
 
 
 hak_yukle()
+admin_yukle()
+threading.Thread(target=izleyici, daemon=True).start()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
