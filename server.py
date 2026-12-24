@@ -320,8 +320,11 @@ def uyandir_is(k):
             time.sleep(10)                            # kapanış tamamlanana kadar bekle, sonra yeniden başlat
         kaggle_baslat()
     except Exception as e:
-        olay("hata", "gorsel3d", "", str(e)); 
-        with L: UYAN.update(hata=str(e)[:300], ts=0.0)
+        mesgul = str(e) in MESGUL_MESAJ.values()
+        if mesgul:
+            if time.time() - ADM.get("son_sirada", 0) > 120: ADM["son_sirada"] = time.time(); olay("sirada", "gorsel3d", "", "VoxeraMeta bitince başlayacak (sırada bekliyor)")
+        else: olay("hata", "gorsel3d", "", str(e))
+        with L: UYAN.update(hata=str(e)[:300], ts=0.0, mesgul=mesgul)
     finally:
         with L: UYAN["calisiyor"] = False
 
@@ -414,7 +417,7 @@ def isle(yol, g):
             return {"ok": True}
         if yol == "/pc/bak":
             v = KAYIT.get(k)
-            uy = {"calisiyor": UYAN["calisiyor"], "hata": UYAN["hata"]}
+            uy = {"calisiyor": UYAN["calisiyor"], "hata": UYAN["hata"], "mesgul": bool(UYAN.get("mesgul"))}
             ist = str(g.get("istemci", ""))
             hk = hak_durumu(ist) if ANAHTAR.fullmatch(ist) else None
             if not v: return {"durum": "yok", "uyanma": uy, "hak": hk}
@@ -437,7 +440,7 @@ def isle(yol, g):
             if UYAN["calisiyor"] or simdi - UYAN["ts"] < UYANMA_BEKLE: return {"durum": "uyaniyor"}
             if not ((KAGGLE_USER and KAGGLE_KEY) or KAGGLE_TOKEN): raise Hata(424, "Uyandırma ayarlı değil: Render'da KAGGLE_USERNAME / KAGGLE_KEY eksik")      # 5xx değil: PC "sunucuya ulaşılamadı" sanmasın
             if not notebook_var(): raise Hata(424, "Uyandırma ayarlı değil: kaggle_notebook.ipynb dosyası GitHub'daki sunucu klasöründe (server.py ile aynı yerde) yok")
-            UYAN.update(ts=simdi, hata="", calisiyor=True)
+            UYAN.update(ts=simdi, hata="", calisiyor=True, mesgul=False)
             threading.Thread(target=uyandir_is, args=(k,), daemon=True).start()
             olay("uyandir", "gorsel3d", "", "uyandırma başlatıldı")
             return {"durum": "uyaniyor"}

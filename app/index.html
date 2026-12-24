@@ -335,7 +335,7 @@ const TR = {
   kapandiB:'Sistem kapatıldı', kapandiSaat:'Çalışma saati bitti (12:00 - 21:00 arası aktiftir). Yeni resim göndermek için 12:00\'den sonra tekrar dene.',
   kapandiBosta:'Bir süredir işlem gelmediği için sistem uyku moduna geçti. Yeni resim gönderince kendiliğinden açılır.',
   acilamadiB:'Sistem açılamadı', relayUyan:'Aracı sunucu uyanıyor, bekleniyor…', relayYok:'Aracı sunucuya ulaşılamadı, internet bağlantını kontrol et',
-  otuzDk:'Sistem 30 dakikada açılamadı, biraz sonra tekrar dene', baglaniyor:'Sistem aktif, bağlanılıyor…', uyaniyor:'Sistem uyandırılıyor…',
+  otuzDk:'Sistem 30 dakikada açılamadı, biraz sonra tekrar dene', mesgulBekle:'Sırada: VoxeraMeta bitince otomatik başlayacak…', kirkbesDk:'Sıra uzun sürdü, biraz sonra tekrar dene', baglaniyor:'Sistem aktif, bağlanılıyor…', uyaniyor:'Sistem uyandırılıyor…',
   uyanB:'Sistem uyandırılıyor', uyanA:'İlk açılış birkaç dakika (Kaggle sırası uzunsa daha uzun) sürebilir. Resimlerin sistem açılınca otomatik gönderilir. Uygulamayı açık tut.', arka:'Arka planda bekle',
   anahtarB:'Bağlantı anahtarı', anahtarA:'PC uygulamasındaki ortak anahtar. Bir kez gir, bu cihazda saklanır.', goster:'Göster', gizle:'Gizle', kaydet:'Kaydet', kaydedildi:'Kaydedildi',
   anahtarGecersiz:'Anahtar geçersiz görünüyor', dilB:'Dil', yukleB:'Uygulamayı yükle', yukleA:'Ana ekrana ekle: tam ekran açılır, tarayıcı çubuğu görünmez.', yukleBtn:'Ana ekrana ekle',
@@ -366,7 +366,7 @@ const EN = Object.assign({}, TR, {
   kapandiB:'System shut down', kapandiSaat:'Working hours are over (active 12:00 - 21:00). To send a new image, try again after 12:00.',
   kapandiBosta:'The system went to sleep because nothing was sent for a while. It starts by itself when you send a new image.',
   acilamadiB:'System could not start', relayYok:'Cannot reach the relay server, check your internet connection', relayUyan:'Relay server is waking up, waiting…',
-  otuzDk:'The system did not start within 30 minutes, try again in a moment', baglaniyor:'System is active, connecting…', uyaniyor:'Waking the system up…',
+  otuzDk:'The system did not start within 30 minutes, try again in a moment', mesgulBekle:'Queued: will start automatically when VoxeraMeta finishes…', kirkbesDk:'The queue took too long, try again in a moment', baglaniyor:'System is active, connecting…', uyaniyor:'Waking the system up…',
   uyanB:'Waking the system up', uyanA:'The first start can take a few minutes (longer if the Kaggle queue is long). Your images are sent automatically once it is up. Keep the app open.', arka:'Wait in background',
   anahtarB:'Connection key', anahtarA:'The shared key from the PC app. Enter it once; it is stored on this device.', goster:'Show', gizle:'Hide', kaydet:'Save', kaydedildi:'Saved',
   anahtarGecersiz:'The key looks invalid', dilB:'Language', yukleB:'Install the app', yukleA:'Add to home screen: opens full screen without the browser bar.', yukleBtn:'Add to home screen',
@@ -441,7 +441,7 @@ async function bak() {
   if (!cfg.anahtar) { ciz(); return; }
   let r;
   try { r = await rpost('/pc/bak', { anahtar: cfg.anahtar, istemci: cfg.istemci }, 45000); } catch (e) { S.sunucu = 'hata'; ciz(); return; }
-  S.sunucu = 'tamam'; if (r.hak) S.hak = r.hak; S.uyHata = (r.uyanma && r.uyanma.hata) || '';
+  S.sunucu = 'tamam'; if (r.hak) S.hak = r.hak; S.uyHata = (r.uyanma && r.uyanma.hata) || ''; S.uyMesgul = !!(r.uyanma && r.uyanma.mesgul);
   if (r.durum !== 'acik') {
     if (S.canli) { S.canli = false; S.bagli = false; S.adres = ''; bilgi('kapandi', saatIci() ? t('kapandiBosta') : t('kapandiSaat')); }
     S.bekleyen = null; S.adres = ''; ciz(); return;
@@ -479,7 +479,7 @@ async function hakIade(...liste) {
 
 /* ---------------- uyandırma ---------------- */
 async function uyandir() {
-  S.uyaniyor = true; S.uyHata = ''; S.uyanGizli = false; const bas = Date.now(); S.uyMesaj = t('uyaniyor'); ciz(); uyanPenceresi();
+  S.uyaniyor = true; S.uyHata = ''; S.uyMesgul = false; S.uyanGizli = false; let bekledi = false; const bas = Date.now(); S.uyMesaj = t('uyaniyor'); ciz(); uyanPenceresi();
   try {
     if (!saatIci()) throw Object.assign(new Error(t('saatM')), { saat: true });
     for (let d = 0; d < 8; d++) {                               // ücretsiz Render uyuyorsa ilk istekler 1-2 dk cevap vermez
@@ -495,9 +495,16 @@ async function uyandir() {
       if (!saatIci()) throw Object.assign(new Error(t('saatM')), { saat: true });
       await bak();
       if (S.bagli) return;
-      if (S.uyHata) throw new Error('Sistem başlatılamadı: ' + S.uyHata);
       const g = Math.floor((Date.now() - bas) / 1000);
-      if (g > 1800) throw new Error(t('otuzDk'));
+      if (S.uyHata && S.uyMesgul) {                              // GPU öbür serviste: reddetme, sırada bekle (hak harcanmış kalır)
+        bekledi = true; S.uyMesaj = t('mesgulBekle'); ciz();
+        if (g > 2700) throw new Error(t('kirkbesDk'));
+        await sleep(20000);
+        try { await rpost('/pc/uyandir', { anahtar: cfg.anahtar }, 45000); } catch (e) { if (e.kod === 403) throw Object.assign(new Error(t('saatM')), { saat: true }); }
+        continue;
+      }
+      if (S.uyHata) throw new Error('Sistem başlatılamadı: ' + S.uyHata);
+      if (g > (bekledi ? 2700 : 1800)) throw new Error(t('otuzDk'));
       S.uyMesaj = S.canli ? t('baglaniyor') : `${t('uyaniyor')} (${String(Math.floor(g / 60)).padStart(2, '0')}:${String(g % 60).padStart(2, '0')})`;
       ciz(); await sleep(4000);
       if (S.canli && !S.bagli) await baglan();

@@ -39,7 +39,7 @@ button{cursor:pointer}button.ana{background:var(--ana);color:#06222e;border:0;fo
 .hata{color:var(--kotu);min-height:20px}
 .sekme{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .sekme button{padding:5px 12px;font-size:13px}.sekme button.ac{background:var(--ana);color:#06222e;border:0;font-weight:700}
-.t-hak_al{color:var(--iyi)}.t-red,.t-hata{color:var(--kotu)}.t-iade{color:var(--uyari)}.t-kaggle,.t-kaggle_baslat,.t-tunel,.t-uyandir{color:var(--ana)}
+.t-hak_al{color:var(--iyi)}.t-red,.t-hata{color:var(--kotu)}.t-sirada{color:var(--uyari)}.t-iade{color:var(--uyari)}.t-kaggle,.t-kaggle_baslat,.t-tunel,.t-uyandir{color:var(--ana)}
 .not{font-size:12px;color:var(--soluk);margin-top:8px}
 </style>
 </head>
@@ -107,7 +107,7 @@ const saat = t => t ? new Date(t * 1000).toLocaleTimeString('tr-TR', { hour: '2-
 const kisa = id => id.length > 16 ? id.slice(0, 14) + '…' : id;
 const once = t => { if (!t) return '—'; const d = Math.max(0, Math.round(Date.now() / 1000 - t)); return d < 60 ? d + ' sn önce' : d < 3600 ? Math.round(d / 60) + ' dk önce' : d < 86400 ? Math.round(d / 3600) + ' sa önce' : Math.round(d / 86400) + ' gün önce'; };
 const KD = { queued: ['Sırada', 'uyari'], running: ['Çalışıyor', 'iyi'], complete: ['Kapalı (bitti)', ''], error: ['Hata ile bitti', 'kotu'], cancelacknowledged: ['İptal', ''], cancelrequested: ['İptal', ''] };
-const TUR = { hak_al: 'Hak alındı', iade: 'Hak iade', red: 'Reddedildi', hata: 'Hata', kaggle: 'Kaggle', kaggle_baslat: 'Kaggle başlatıldı', tunel: 'Bağlantı', uyandir: 'Uyandırma', yeni_cihaz: 'Yeni cihaz' };
+const TUR = { hak_al: 'Hak alındı', iade: 'Hak iade', red: 'Reddedildi', hata: 'Hata', sirada: 'Sırada bekliyor', kaggle: 'Kaggle', kaggle_baslat: 'Kaggle başlatıldı', tunel: 'Bağlantı', uyandir: 'Uyandırma', yeni_cihaz: 'Yeni cihaz' };
 const SERVIS = { gorsel3d: 'Görsel3D', voxerameta: 'VoxeraMeta', '': '' };
 
 function rozet(metin, sinif) { const r = E('span', 'rozet ' + (sinif || '')); r.append(E('i'), E('span', '', metin)); return r; }
