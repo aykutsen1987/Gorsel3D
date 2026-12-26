@@ -52,8 +52,8 @@ VOXERA_SECRET = os.environ.get("VOXERA_COLAB_SECRET", "").strip()        # Voxer
 KAPI_SECRET = os.environ.get("KAPI_SECRET", "").strip()                  # VoxeraMeta Render'ın bu sunucuyu çağırırken kullandığı ortak şifre
 UYAN_V = {"ts": 0.0, "hata": "", "calisiyor": False}
 # ---- günlük hak (cihaz başına, Türkiye saatiyle gün): PC 4 ve Android 4; iki servis (Görsel3D / VoxeraMeta) aynı havuzu kullanır ----
-HAK_PC = int(os.environ.get("GUNLUK_HAK_PC", "4"))
-HAK_ANDROID = int(os.environ.get("GUNLUK_HAK_ANDROID", "4"))
+HAK_PC = int(os.environ.get("GUNLUK_HAK_PC", "3"))
+HAK_ANDROID = int(os.environ.get("GUNLUK_HAK_ANDROID", "3"))
 HAK_DOSYA = os.environ.get("HAK_DOSYA", "/tmp/gorsel3d_hak.json")      # Render yeniden başlarsa (uyku hariç) sayaç kaybolmasın
 HAK = {}                                                                # "gün|istemci" -> kullanılan
 SERVISLER = ("gorsel3d", "voxerameta")
@@ -184,7 +184,9 @@ def yonetim_veri(sifre, ip):
         hafta = dict(HAFTA); kd = {k: dict(v) for k, v in KD.items()}
     with L:
         simdi_tr = tr_gun(simdi)
-        hak = {a.split("|", 1)[1]: n for a, n in HAK.items() if a.startswith(simdi_tr + "|")}
+        hak = {}
+        for a, n in HAK.items():
+            if a.startswith(simdi_tr + "|"): hak[a.split("|")[1]] = hak.get(a.split("|")[1], 0) + n
         v = max(KAYIT.values(), key=lambda x: x["ts"]) if KAYIT else None
         tunel = "yok" if not v else ("kapali" if v["kapali"] or simdi - v["ts"] > CANLI else "acik")
         son_gorulme = int(v["ts"]) if v else 0
@@ -237,12 +239,18 @@ def hak_yaz():
     except Exception: pass
 
 
-def hak_durumu(ist, degistir=0):
+def admin_mi(g):
+    a = os.environ.get("ADMIN_KEY", "")
+    return len(a) >= 16 and hmac.compare_digest(a.encode(), str(g.get("admin", "")).encode())
+
+
+def hak_durumu(ist, degistir=0, servis="gorsel3d", admin=False):
     """Çağıran L kilidini tutmalı. degistir: +1 hak al, -1 iade. Döner: {limit, kullanilan, kalan}"""
     gun = tr_simdi().strftime("%Y-%m-%d")
     for k in [k for k in HAK if not k.startswith(gun)]: del HAK[k]      # eski günler silinir
     limit = HAK_ANDROID if ist.startswith("and-") else HAK_PC
-    a = gun + "|" + ist
+    if admin: return {"limit": 999999, "kullanilan": 0, "kalan": 999999}
+    a = gun + "|" + ist + "|" + servis          # her uygulama için ayrı hak
     k = HAK.get(a, 0)
     if degistir > 0:
         if k >= limit: raise Hata(429, f"Günlük hakkın doldu: bugün {limit}/{limit} kullandın. Haklar her gece 00:00'da (Türkiye saati) yenilenir", {"dialog": "hak", "limit": limit, "kullanilan": k, "kalan": 0})
@@ -348,9 +356,9 @@ def kapi(yol, g, gizli):
     ist = str(g.get("istemci", ""))
     if not ANAHTAR.fullmatch(ist): raise Hata(400, "Geçersiz cihaz kimliği")
     if yol == "/kapi/durum":
-        with L: return {"calisiyor": UYAN_V["calisiyor"], "hata": UYAN_V["hata"], "hak": hak_durumu(ist)}
+        with L: return {"calisiyor": UYAN_V["calisiyor"], "hata": UYAN_V["hata"], "hak": hak_durumu(ist, servis="voxerameta", admin=admin_mi(g))}
     if yol == "/kapi/iade":
-        with L: r = hak_durumu(ist, -1)
+        with L: r = hak_durumu(ist, -1, "voxerameta", admin_mi(g))
         olay("iade", "voxerameta", ist, f"kalan {r['kalan']}"); return r
     if yol != "/kapi/baslat": raise Hata(404, "Yok")
     if not calisma_saati(): olay("red", "voxerameta", ist, "çalışma saati dışı"); raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
@@ -361,7 +369,7 @@ def kapi(yol, g, gizli):
         if not VOXERA_SECRET: raise Hata(424, "Render'da VOXERA_COLAB_SECRET eksik")
         if baska_servis_mesgul("voxerameta"): olay("red", "voxerameta", ist, "GPU Görsel3D'de meşgul"); raise Hata(409, MESGUL_MESAJ["voxerameta"], {"dialog": "mesgul"})   # hak harcanmadan reddedilir
     try:
-        with L: hk = hak_durumu(ist, 1)
+        with L: hk = hak_durumu(ist, 1, "voxerameta", admin_mi(g))
     except Hata:
         olay("red", "voxerameta", ist, "günlük hak doldu"); raise
     olay("hak_al", "voxerameta", ist, f"kalan {hk['kalan']}")
@@ -419,7 +427,7 @@ def isle(yol, g):
             v = KAYIT.get(k)
             uy = {"calisiyor": UYAN["calisiyor"], "hata": UYAN["hata"], "mesgul": bool(UYAN.get("mesgul"))}
             ist = str(g.get("istemci", ""))
-            hk = hak_durumu(ist) if ANAHTAR.fullmatch(ist) else None
+            hk = hak_durumu(ist, admin=admin_mi(g)) if ANAHTAR.fullmatch(ist) else None
             if not v: return {"durum": "yok", "uyanma": uy, "hak": hk}
             if v["kapali"] or simdi - v["ts"] > CANLI: return {"durum": "kapali", "olay": v["olay"], "uyanma": uy, "hak": hk}
             return {"durum": "acik", "adres": v["adres"], "olay": v["olay"], "uyanma": uy, "hak": hk}      # şifre/konu PC'lere verilmez
@@ -428,7 +436,7 @@ def isle(yol, g):
             if not ANAHTAR.fullmatch(ist): raise Hata(400, "Geçersiz istemci")
             if servis not in SERVISLER or islem not in ("bak", "al", "iade"): raise Hata(400, "Geçersiz istek")
             if islem == "al" and not calisma_saati(): olay("red", servis, ist, "çalışma saati dışı"); raise Hata(403, KAPALI_MESAJ, {"dialog": "saat"})
-            try: r = hak_durumu(ist, {"bak": 0, "al": 1, "iade": -1}[islem])
+            try: r = hak_durumu(ist, {"bak": 0, "al": 1, "iade": -1}[islem], servis, admin_mi(g))
             except Hata: olay("red", servis, ist, "günlük hak doldu"); raise
             if islem == "al": olay("hak_al", servis, ist, f"kalan {r['kalan']}")
             elif islem == "iade": olay("iade", servis, ist, f"kalan {r['kalan']}")

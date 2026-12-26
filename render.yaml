@@ -16,10 +16,12 @@ services:
       - key: KAGGLE_KERNEL
         sync: false
       # Günlük hak (cihaz başına, Türkiye saatiyle gün). İsteğe bağlı; varsayılan PC 2 + Android 2.
+      - key: ADMIN_KEY
+        sync: false
       - key: GUNLUK_HAK_PC
-        value: "4"
+        value: "3"
       - key: GUNLUK_HAK_ANDROID
-        value: "4"
+        value: "3"
       # ---- VoxeraMeta (aynı Kaggle hesabı, ikinci not defteri) ----
       - key: KAPI_SECRET            # VoxeraMeta Render'daki KAPI_SECRET ile AYNI (en az 16 karakter)
         sync: false
