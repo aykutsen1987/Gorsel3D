@@ -36,3 +36,20 @@ services:
         sync: false
       - key: KAGGLE_HAFTALIK_SAAT   # isteğe bağlı: haftalık GPU sınırı (varsayılan 30)
         value: "30"
+      # ---- Yönetim panosu: diğer sunucuların adresleri (boş bırakılan 'tanımsız' görünür)
+      - key: GORSEL3D_MODAL_URL
+        sync: false
+      - key: GORSEL3D_COLAB_URL
+        sync: false
+      - key: STYLEMETA_KAGGLE_URL
+        sync: false
+      - key: STYLEMETA_MODAL_URL
+        sync: false
+      - key: STYLEMETA_COLAB_URL
+        sync: false
+      - key: STYLEMETA_RENDER_URL
+        sync: false
+      - key: VOXERA_MODAL_URL
+        sync: false
+      - key: VOXERA_COLAB_URL
+        sync: false

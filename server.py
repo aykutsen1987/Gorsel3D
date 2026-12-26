@@ -167,6 +167,46 @@ def tip(ist):
     return "Android" if ist.startswith("and-") else "PC"
 
 
+PLATFORMLAR = [(uyg, plat, os.environ.get(env, "").strip().rstrip("/")) for uyg, plat, env in (
+    ("Görsel3D", "modal", "GORSEL3D_MODAL_URL"), ("Görsel3D", "colab", "GORSEL3D_COLAB_URL"),
+    ("StyleMeta", "kaggle", "STYLEMETA_KAGGLE_URL"), ("StyleMeta", "modal", "STYLEMETA_MODAL_URL"),
+    ("StyleMeta", "colab", "STYLEMETA_COLAB_URL"), ("StyleMeta", "render", "STYLEMETA_RENDER_URL"),
+    ("VoxeraMeta", "modal", "VOXERA_MODAL_URL"), ("VoxeraMeta", "colab", "VOXERA_COLAB_URL"))]
+
+
+def platform_bak(uyg, plat, url):
+    r = {"uygulama": uyg, "platform": plat, "durum": "tanimsiz", "ozet": None, "ms": 0}
+    if not url:
+        return r
+    t = time.time()
+    anahtar = os.environ.get("ADMIN_KEY", "")
+    yol = "/" if plat == "colab" else "/admin/ozet"          # Colab servislerinde sayaç yok: yalnızca erişim
+    try:
+        q = urllib.request.Request(url + yol, headers={"X-Admin-Key": anahtar if plat != "colab" else "",
+                                                       "ngrok-skip-browser-warning": "1"})
+        with urllib.request.urlopen(q, timeout=25) as c:
+            govde = c.read(65536)
+        r["durum"] = "acik"
+        if plat != "colab":
+            r["ozet"] = json.loads(govde)
+    except urllib.error.HTTPError as e:
+        r["durum"] = "anahtar" if e.code == 401 else "acik" if plat == "colab" and e.code < 500 else "kapali"
+    except Exception:
+        r["durum"] = "kapali"
+    r["ms"] = int((time.time() - t) * 1000)
+    return r
+
+
+def platform_veri():
+    sonuc = [None] * len(PLATFORMLAR)
+
+    def is_(i, p): sonuc[i] = platform_bak(*p)
+    isler = [threading.Thread(target=is_, args=(i, p), daemon=True) for i, p in enumerate(PLATFORMLAR)]
+    for x in isler: x.start()
+    for x in isler: x.join(30)
+    return {"platformlar": [s for s in sonuc if s]}
+
+
 def yonetim_veri(sifre, ip):
     if len(ADMIN_SIFRE) < 12: raise Hata(424, "Yönetim kapalı: Render'da ADMIN_SIFRE (en az 12 karakter) tanımlı değil")
     simdi = time.time()
@@ -532,6 +572,9 @@ class Istek(BaseHTTPRequestHandler):
             except ValueError: raise Hata(400, "Geçersiz JSON")
             if not isinstance(g, dict): raise Hata(400, "Geçersiz JSON")
             if s.path == "/yonetim/veri": return s.yanit(200, yonetim_veri(s.headers.get("X-Admin-Sifre", ""), (s.headers.get("X-Forwarded-For") or s.client_address[0]).split(",")[-1].strip()))
+            if s.path == "/yonetim/platformlar":
+                yonetim_veri(s.headers.get("X-Admin-Sifre", ""), (s.headers.get("X-Forwarded-For") or s.client_address[0]).split(",")[-1].strip())   # şifre denetimi
+                return s.yanit(200, platform_veri())
             if s.path.startswith("/kapi/"): s.yanit(200, kapi(s.path, g, s.headers.get("X-Kapi-Secret", "")))
             else: s.yanit(200, isle(s.path, g))
         except Hata as e: s.yanit(e.kod, {"hata": str(e), **e.ek})
