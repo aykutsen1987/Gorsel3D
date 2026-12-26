@@ -118,7 +118,7 @@ const kisa = id => id.length > 16 ? id.slice(0, 14) + '…' : id;
 const once = t => { if (!t) return '—'; const d = Math.max(0, Math.round(Date.now() / 1000 - t)); return d < 60 ? d + ' sn önce' : d < 3600 ? Math.round(d / 60) + ' dk önce' : d < 86400 ? Math.round(d / 3600) + ' sa önce' : Math.round(d / 86400) + ' gün önce'; };
 const KD = { queued: ['Sırada', 'uyari'], running: ['Çalışıyor', 'iyi'], complete: ['Kapalı (bitti)', ''], error: ['Hata ile bitti', 'kotu'], cancelacknowledged: ['İptal', ''], cancelrequested: ['İptal', ''] };
 const TUR = { hak_al: 'Hak alındı', iade: 'Hak iade', red: 'Reddedildi', hata: 'Hata', sirada: 'Sırada bekliyor', kaggle: 'Kaggle', kaggle_baslat: 'Kaggle başlatıldı', tunel: 'Bağlantı', uyandir: 'Uyandırma', yeni_cihaz: 'Yeni cihaz' };
-const SERVIS = { gorsel3d: 'Görsel3D', voxerameta: 'VoxeraMeta', '': '' };
+const SERVIS = { gorsel3d: 'Görsel3D', voxerameta: 'VoxeraMeta', stylemeta: 'StyleMeta', '': '' };
 
 function rozet(metin, sinif) { const r = E('span', 'rozet ' + (sinif || '')); r.append(E('i'), E('span', '', metin)); return r; }
 function satir(a, b) { const s = E('div', 'satir'); s.append(E('span', 'soluk', a)); const v = E('span'); if (b instanceof Node) v.append(b); else v.textContent = b; s.append(v); return s; }
@@ -144,14 +144,14 @@ function ciz(v) {
   servisKart($('#kG'), 'Görsel3D', g, [satir('Uygulama bağlantısı', rozet(t[0], t[1])), satir('Son sinyal', once(g.son_gorulme))]);
   servisKart($('#kV'), 'VoxeraMeta', v.servis.voxerameta);
 
-  const h = v.hafta, top = h.gorsel3d_saat + h.voxerameta_saat, kH = $('#kH');
+  const h = v.hafta, top = h.gorsel3d_saat + h.voxerameta_saat + h.stylemeta_saat, kH = $('#kH');
   kH.replaceChildren(E('h2', '', 'Kaggle haftalık GPU (tahmin)'));
   const b = E('div', 'buyuk', top.toFixed(1) + ' / ' + h.limit_saat + ' sa'); kH.append(b);
   const cb = E('div', 'cubuk');
   const p1 = E('b'); p1.style.cssText = 'background:#4fc3f7;width:' + Math.min(100, h.gorsel3d_saat / h.limit_saat * 100) + '%';
   const p2 = E('b'); p2.style.cssText = 'background:#b794f6;width:' + Math.min(100 - Math.min(100, h.gorsel3d_saat / h.limit_saat * 100), h.voxerameta_saat / h.limit_saat * 100) + '%';
   cb.append(p1, p2); kH.append(cb);
-  kH.append(satir('Görsel3D', h.gorsel3d_saat.toFixed(2) + ' sa'), satir('VoxeraMeta', h.voxerameta_saat.toFixed(2) + ' sa'),
+  kH.append(satir('Görsel3D', h.gorsel3d_saat.toFixed(2) + ' sa'), satir('VoxeraMeta', h.voxerameta_saat.toFixed(2) + ' sa'), satir('StyleMeta', h.stylemeta_saat.toFixed(2) + ' sa'),
     satir('Kalan (tahmin)', Math.max(0, h.limit_saat - top).toFixed(1) + ' sa'), satir('Hafta başı (UTC)', tarih(h.baslangic)), satir('Yenilenme', tarih(h.bitis)));
 
   const bg = $('#bugun'); bg.replaceChildren();
@@ -176,7 +176,7 @@ function tablo(el, baslik, satirlar) {
 
 function sekmeCiz() {
   const s = $('#sekme'); s.replaceChildren();
-  [['hepsi', 'Hepsi'], ['gorsel3d', 'Görsel3D'], ['voxerameta', 'VoxeraMeta'], ['red', 'Reddedilenler'], ['hata', 'Hatalar']].forEach(([k, a]) => {
+  [['hepsi', 'Hepsi'], ['gorsel3d', 'Görsel3D'], ['voxerameta', 'VoxeraMeta'], ['stylemeta', 'StyleMeta'], ['red', 'Reddedilenler'], ['hata', 'Hatalar']].forEach(([k, a]) => {
     const b = E('button', filtre === k ? 'ac' : '', a); b.type = 'button'; b.onclick = () => { filtre = k; sekmeCiz(); olayCiz(); }; s.append(b);
   });
 }
@@ -191,7 +191,7 @@ function olayCiz() {
 /* ---------------- uygulama x platform panosu ---------------- */
 let platVeri = null;
 const PDURUM = { acik: ['Açık', 'iyi'], kapali: ['Ulaşılamıyor', 'kotu'], tanimsiz: ['Tanımsız', ''], anahtar: ['Anahtar yanlış', 'uyari'] };
-const PAD = { kaggle: 'Kaggle', modal: 'Modal', colab: 'Colab', render: 'Render (FASHN)' };
+const PAD = { kaggle: 'Kaggle', modal: 'Modal', colab: 'Colab', render: 'Render' };
 
 async function platGetir() {
   try {
@@ -216,7 +216,7 @@ function panoCiz() {
   const kartlar = [
     { ad: 'Görsel3D PC', uyg: 'Görsel3D', renk: '#4fc3f7', seri: modalSeri('Görsel3D', 'pc'), bugun: son.bugun.PC, kaggle: kgDurum(gk.kaggle), not: 'Kaggle sayısı: PC (Görsel3D + VoxeraMeta)' },
     { ad: 'Görsel3D Android', uyg: 'Görsel3D', renk: '#4cd08b', seri: modalSeri('Görsel3D', 'android'), bugun: son.bugun.Android, kaggle: kgDurum(gk.kaggle), not: 'Kaggle sayısı: Android (Görsel3D + VoxeraMeta)' },
-    { ad: 'StyleMeta', uyg: 'StyleMeta', renk: '#f5b94a', seri: modalSeri('StyleMeta', 'hak'), bugun: 0, kaggle: null },
+    { ad: 'StyleMeta', uyg: 'StyleMeta', renk: '#f5b94a', seri: modalSeri('StyleMeta', 'hak'), bugun: 0, kaggle: kgDurum(son.servis.stylemeta.kaggle) },
     { ad: 'VoxeraMeta', uyg: 'VoxeraMeta', renk: '#b794f6', seri: topla(modalSeri('VoxeraMeta', 'hak'), kaggleGun('voxerameta')), bugun: 0, kaggle: kgDurum(vk.kaggle) },
   ];
   const pano = $('#pano'); pano.replaceChildren();

@@ -47,6 +47,11 @@ UYAN = {"ts": 0.0, "hata": "", "calisiyor": False}
 KAGGLE_KERNEL_V = os.environ.get("VOXERA_KERNEL", "").strip() or (KAGGLE_USER + "/voxerameta-servis")
 KAGGLE_DATASET_V = [x.strip() for x in os.environ.get("VOXERA_DATASET", "").split(",") if x.strip()]   # virgülle birden çok parça          # model veri seti (yoksa modeller internetten iner, daha yavaş)
 NOTEBOOK_V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_voxera.ipynb")
+# ---- StyleMeta (aynı Kaggle hesabı, üçüncü not defteri) ----
+KAGGLE_KERNEL_S = os.environ.get("STYLEMETA_KERNEL", "").strip() or (KAGGLE_USER + "/stylemeta-servis")
+NOTEBOOK_S = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_stylemeta.ipynb")
+STYLEMETA_URL = os.environ.get("STYLEMETA_RENDER_URL", "").strip().rstrip("/")
+UYAN_S, L_S = {"ts": 0.0}, threading.Lock()
 VOXERA_URL = os.environ.get("VOXERA_RENDER_URL", "https://voxerameta-ai-backend.onrender.com").strip().rstrip("/")
 VOXERA_SECRET = os.environ.get("VOXERA_COLAB_SECRET", "").strip()        # VoxeraMeta Render'daki COLAB_SECRET ile aynı; yalnızca Kaggle'a (özel not defterine) gider
 KAPI_SECRET = os.environ.get("KAPI_SECRET", "").strip()                  # VoxeraMeta Render'ın bu sunucuyu çağırırken kullandığı ortak şifre
@@ -71,8 +76,8 @@ KAGGLE_HAFTA_GUNU = int(os.environ.get("KAGGLE_HAFTA_GUNU", "5"))        # hafta
 LA = threading.Lock()
 OLAYLAR = deque(maxlen=5000)
 CIHAZ = {}                                                                # istemci -> {ilk, son, gorsel3d, voxerameta}
-HAFTA = {"b": "", "gorsel3d": 0.0, "voxerameta": 0.0}                    # Kaggle GPU çalışma süresi tahmini (saniye)
-KD = {s: {"d": None, "ts": 0.0} for s in ("gorsel3d", "voxerameta")}      # Kaggle not defteri durumları (önbellek)
+HAFTA = {"b": "", "gorsel3d": 0.0, "voxerameta": 0.0, "stylemeta": 0.0}                    # Kaggle GPU çalışma süresi tahmini (saniye)
+KD = {s: {"d": None, "ts": 0.0} for s in ("gorsel3d", "voxerameta", "stylemeta")}      # Kaggle not defteri durumları (önbellek)
 ADM = {"kirli": False, "izle_kadar": 0.0, "yoklama": 0.0, "basarisiz": defaultdict(list), "genel": []}
 
 
@@ -118,14 +123,14 @@ def hafta_basi():
 
 
 def durum_izle(servis, simdi):
-    kernel = KAGGLE_KERNEL_V if servis == "voxerameta" else KAGGLE_KERNEL
+    kernel = kernel_adi(servis)
     d = kaggle_durum(kernel)
     if d is None: return
     with LA:
         k = KD[servis]; onceki, ts = k["d"], k["ts"]
         k["d"], k["ts"] = d, simdi
         b = hafta_basi().strftime("%Y-%m-%d")
-        if HAFTA["b"] != b: HAFTA.update(b=b, gorsel3d=0.0, voxerameta=0.0)
+        if HAFTA["b"] != b: HAFTA.update(b=b, gorsel3d=0.0, voxerameta=0.0, stylemeta=0.0)
         if d == "running" and onceki == "running" and 0 < simdi - ts < 400: HAFTA[servis] += simdi - ts; ADM["kirli"] = True
         if d in ("queued", "running"): ADM["izle_kadar"] = max(ADM["izle_kadar"], simdi + 3600)
     if d != onceki and not (onceki is None and d not in ("queued", "running")):
@@ -140,7 +145,7 @@ def izleyici():
             if ADM["izle_kadar"] > simdi or ilk:
                 if simdi - ADM["yoklama"] >= 60:
                     ADM["yoklama"] = simdi
-                    for s in ("gorsel3d", "voxerameta"): durum_izle(s, simdi)
+                    for s in ("gorsel3d", "voxerameta", "stylemeta"): durum_izle(s, simdi)
             ilk = False
             if ADM["kirli"]: admin_yaz()
         except Exception: pass
@@ -153,7 +158,7 @@ def yoklama_tetikle():
     if simdi - ADM["yoklama"] < 45: return
     ADM["yoklama"] = simdi
     def is_():
-        for s in ("gorsel3d", "voxerameta"):
+        for s in ("gorsel3d", "voxerameta", "stylemeta"):
             try: durum_izle(s, time.time())
             except Exception: pass
     threading.Thread(target=is_, daemon=True).start()
@@ -247,10 +252,11 @@ def yonetim_veri(sifre, ip):
         "limit": {"PC": HAK_PC, "Android": HAK_ANDROID},
         "servis": {
             "gorsel3d": {"kaggle": kd["gorsel3d"]["d"], "kontrol": int(kd["gorsel3d"]["ts"]), "tunel": tunel, "son_gorulme": son_gorulme, "uyaniyor": uy["calisiyor"], "hata": uy["hata"], "kernel": KAGGLE_KERNEL},
+            "stylemeta": {"kaggle": kd["stylemeta"]["d"]},
             "voxerameta": {"kaggle": kd["voxerameta"]["d"], "kontrol": int(kd["voxerameta"]["ts"]), "uyaniyor": uyv["calisiyor"], "hata": uyv["hata"], "kernel": KAGGLE_KERNEL_V},
         },
         "hafta": {"baslangic": int(hb.timestamp()), "bitis": int((hb + timedelta(days=7)).timestamp()), "limit_saat": KAGGLE_HAFTALIK_SAAT,
-                  "gorsel3d_saat": round(hafta["gorsel3d"] / 3600, 2), "voxerameta_saat": round(hafta["voxerameta"] / 3600, 2)},
+                  "gorsel3d_saat": round(hafta["gorsel3d"] / 3600, 2), "voxerameta_saat": round(hafta["voxerameta"] / 3600, 2), "stylemeta_saat": round(hafta["stylemeta"] / 3600, 2)},
         "bugun": bugun,
         "gunluk": [{"gun": g, "gorsel3d": x["gorsel3d"], "voxerameta": x["voxerameta"], "cihaz": len(x["cihaz"])} for g, x in sorted(gunluk.items())[-7:]],
         "cihazlar": sorted([{"id": k, "tip": tip(k), "ilk": c["ilk"], "son": c["son"], "gorsel3d": c["gorsel3d"], "voxerameta": c["voxerameta"],
@@ -326,6 +332,41 @@ def kaggle_durum(kernel=None):
         return None
 
 
+def kernel_adi(servis):
+    return {"voxerameta": KAGGLE_KERNEL_V, "stylemeta": KAGGLE_KERNEL_S}.get(servis, KAGGLE_KERNEL)
+
+
+def stylemeta_baslat():
+    with open(NOTEBOOK_S, encoding="utf-8") as f: metin = f.read()
+    token = hashlib.sha256(("stylemeta-worker|" + KAPI_SECRET).encode()).hexdigest()
+    metin = metin.replace("__RENDER_URL__", STYLEMETA_URL).replace("__WORKER_TOKEN__", token)
+    d = kaggle_istek("/kernels/push", {
+        "slug": KAGGLE_KERNEL_S, "newTitle": KAGGLE_KERNEL_S.partition("/")[2], "text": metin, "language": "python",
+        "kernelType": "notebook", "isPrivate": True, "enableGpu": True, "enableInternet": True, "datasetDataSources": [],
+        "competitionDataSources": [], "kernelDataSources": [], "modelDataSources": [], "categoryIds": []})
+    if d.get("error"): raise RuntimeError("Kaggle: " + str(d["error"])[:300])
+    ADM["izle_kadar"] = max(ADM["izle_kadar"], time.time() + 3 * 3600); ADM["yoklama"] = 0.0
+    olay("kaggle_baslat", "stylemeta", "", "not defteri gönderildi")
+
+
+def stylemeta_kapi(ist):
+    """StyleMeta Render'ı için yalnızca uyandırma (hak sayacı StyleMeta sunucusunda)."""
+    if not calisma_saati(): olay("red", "stylemeta", ist, "çalışma saati dışı"); raise Hata(403, KAPALI_MESAJ)
+    if not ((KAGGLE_USER and KAGGLE_KEY) or KAGGLE_TOKEN): raise Hata(424, "Görsel3D Render'da KAGGLE_USERNAME / KAGGLE_KEY eksik")
+    if not STYLEMETA_URL: raise Hata(424, "Görsel3D Render'da STYLEMETA_RENDER_URL eksik")
+    if not os.path.exists(NOTEBOOK_S): raise Hata(424, "kaggle_stylemeta.ipynb sunucu klasöründe yok")
+    with L_S:                               # aynı anda iki istek iki kez başlatmasın
+        if kaggle_durum(KAGGLE_KERNEL_S) in ("queued", "running"): return {"durum": "acik"}
+        if time.time() - UYAN_S["ts"] < 120: return {"durum": "uyaniyor"}
+        if baska_servis_mesgul("stylemeta"): olay("red", "stylemeta", ist, "GPU meşgul"); raise Hata(409, MESGUL_MESAJ["stylemeta"])
+        try: stylemeta_baslat()
+        except Exception as e:
+            olay("hata", "stylemeta", "", str(e)); raise Hata(424, str(e)[:300])
+        UYAN_S["ts"] = time.time()
+    olay("uyandir", "stylemeta", ist, "uyandırma başlatıldı")
+    return {"durum": "uyaniyor"}
+
+
 def kaggle_baslat(servis="gorsel3d"):
     """kaggle kernels push ile aynı: not defterini GPU açık ve model veri seti bağlı olarak yeni sürüm olarak kaydedip çalıştırır"""
     v = servis == "voxerameta"
@@ -346,12 +387,12 @@ def kaggle_baslat(servis="gorsel3d"):
 
 def baska_servis_mesgul(servis):
     """GPU tek: öbür servisin not defteri sırada/çalışıyorsa bu servis başlatılmaz"""
-    d = kaggle_durum(KAGGLE_KERNEL if servis == "voxerameta" else KAGGLE_KERNEL_V)
-    return d in ("queued", "running")
+    return any(kaggle_durum(kernel_adi(s)) in ("queued", "running")
+               for s in ("gorsel3d", "voxerameta", "stylemeta") if s != servis)
 
 
-MESGUL_MESAJ = {"gorsel3d": "Sistem şu an VoxeraMeta için kullanılıyor. Birkaç dakika sonra tekrar dene",
-                "voxerameta": "Sistem şu an Görsel3D için kullanılıyor. Birkaç dakika sonra tekrar dene"}
+_MESGUL = "Sistem şu an başka bir uygulama için kullanılıyor. Birkaç dakika sonra tekrar dene"
+MESGUL_MESAJ = {"gorsel3d": _MESGUL, "voxerameta": _MESGUL, "stylemeta": _MESGUL}
 
 
 def uyandir_is(k):
@@ -370,7 +411,7 @@ def uyandir_is(k):
     except Exception as e:
         mesgul = str(e) in MESGUL_MESAJ.values()
         if mesgul:
-            if time.time() - ADM.get("son_sirada", 0) > 120: ADM["son_sirada"] = time.time(); olay("sirada", "gorsel3d", "", "VoxeraMeta bitince başlayacak (sırada bekliyor)")
+            if time.time() - ADM.get("son_sirada", 0) > 120: ADM["son_sirada"] = time.time(); olay("sirada", "gorsel3d", "", "Diğer uygulama bitince başlayacak (sırada bekliyor)")
         else: olay("hata", "gorsel3d", "", str(e))
         with L: UYAN.update(hata=str(e)[:300], ts=0.0, mesgul=mesgul)
     finally:
@@ -394,6 +435,7 @@ def kapi(yol, g, gizli):
     if not KAPI_SECRET: raise Hata(424, "Kapı ayarlı değil: Render'da KAPI_SECRET eksik")
     if not hmac.compare_digest(hashlib.sha256(gizli.encode()).digest(), hashlib.sha256(KAPI_SECRET.encode()).digest()): raise Hata(401, "Yetkisiz")
     ist = str(g.get("istemci", ""))
+    if yol == "/kapi/stylemeta": return stylemeta_kapi(ist[:64])
     if not ANAHTAR.fullmatch(ist): raise Hata(400, "Geçersiz cihaz kimliği")
     if yol == "/kapi/durum":
         with L: return {"calisiyor": UYAN_V["calisiyor"], "hata": UYAN_V["hata"], "hak": hak_durumu(ist, servis="voxerameta", admin=admin_mi(g))}
