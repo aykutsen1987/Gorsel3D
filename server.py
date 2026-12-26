@@ -323,12 +323,26 @@ def kaggle_istek(yol, veri=None, zaman=60):
         raise RuntimeError(f"Kaggle {e.code}: " + e.read()[:300].decode("utf-8", "ignore"))
 
 
+SIRADA = {}                 # kernel -> ilk "queued" görüldüğü an
+SIRADA_SINIR = 15 * 60      # bundan uzun sırada kalan defter diğer uygulamaları kilitlemez
+
+
+def gpu_tutuyor(servis):
+    kernel = kernel_adi(servis)
+    d = kaggle_durum(kernel)
+    if d == "running": return True
+    return d == "queued" and time.time() - SIRADA.get(kernel, time.time()) < SIRADA_SINIR
+
+
 def kaggle_durum(kernel=None):
     """not defterinin son çalışma durumu: 'queued' | 'running' | 'complete' | 'error' ... (alınamazsa None)"""
     try:
         sahip, _, ad = (kernel or KAGGLE_KERNEL).partition("/")
         d = kaggle_istek("/kernels/status?" + urllib.parse.urlencode({"userName": sahip, "kernelSlug": ad}), zaman=30)
-        return str(d.get("status", "")).lower().replace("kernelworkerstatus.", "") or None
+        durum = str(d.get("status", "")).lower().replace("kernelworkerstatus.", "") or None
+        if durum == "queued": SIRADA.setdefault(kernel or KAGGLE_KERNEL, time.time())
+        elif durum: SIRADA.pop(kernel or KAGGLE_KERNEL, None)
+        return durum
     except Exception:
         return None
 
@@ -388,8 +402,7 @@ def kaggle_baslat(servis="gorsel3d"):
 
 def baska_servis_mesgul(servis):
     """GPU tek: öbür servisin not defteri sırada/çalışıyorsa bu servis başlatılmaz"""
-    return any(kaggle_durum(kernel_adi(s)) in ("queued", "running")
-               for s in ("gorsel3d", "voxerameta", "stylemeta") if s != servis)
+    return any(gpu_tutuyor(s) for s in ("gorsel3d", "voxerameta", "stylemeta") if s != servis)
 
 
 _MESGUL = "Sistem şu an başka bir uygulama için kullanılıyor. Birkaç dakika sonra tekrar dene"
