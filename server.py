@@ -51,6 +51,7 @@ NOTEBOOK_V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_vo
 KAGGLE_KERNEL_S = os.environ.get("STYLEMETA_KERNEL", "").strip() or (KAGGLE_USER + "/stylemeta-servis")
 NOTEBOOK_S = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaggle_stylemeta.ipynb")
 STYLEMETA_URL = os.environ.get("STYLEMETA_RENDER_URL", "").strip().rstrip("/")
+KAGGLE_DATASET_S = os.environ.get("STYLEMETA_DATASET", "").strip() or "aykutsen1987/stylemeta-weights"   # model veri seti
 UYAN_S, L_S = {"ts": 0.0}, threading.Lock()
 VOXERA_URL = os.environ.get("VOXERA_RENDER_URL", "https://voxerameta-ai-backend.onrender.com").strip().rstrip("/")
 VOXERA_SECRET = os.environ.get("VOXERA_COLAB_SECRET", "").strip()        # VoxeraMeta Render'daki COLAB_SECRET ile aynı; yalnızca Kaggle'a (özel not defterine) gider
@@ -342,7 +343,7 @@ def stylemeta_baslat():
     metin = metin.replace("__RENDER_URL__", STYLEMETA_URL).replace("__WORKER_TOKEN__", token)
     d = kaggle_istek("/kernels/push", {
         "slug": KAGGLE_KERNEL_S, "newTitle": KAGGLE_KERNEL_S.partition("/")[2], "text": metin, "language": "python",
-        "kernelType": "notebook", "isPrivate": True, "enableGpu": True, "enableInternet": True, "datasetDataSources": [],
+        "kernelType": "notebook", "isPrivate": True, "enableGpu": True, "enableInternet": True, "datasetDataSources": [KAGGLE_DATASET_S],
         "competitionDataSources": [], "kernelDataSources": [], "modelDataSources": [], "categoryIds": []})
     if d.get("error"): raise RuntimeError("Kaggle: " + str(d["error"])[:300])
     ADM["izle_kadar"] = max(ADM["izle_kadar"], time.time() + 3 * 3600); ADM["yoklama"] = 0.0
